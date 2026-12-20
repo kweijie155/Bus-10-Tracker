@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bus 10 live</title>
+<meta name="description" content="Live arrival times for bus 10 at Opp Tg Katong Girls' Sch (stop 82071), towards Kent Ridge, refreshed every 15 seconds.">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bus 10">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0c;--panel:#151517;--line:#29292d;--ink:#f6efdf;--soft:#f6efdfb0;--mute:#f6efdf85;--amber:#ffb020;--green:#4ade80;--red:#ff6b5e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.45 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overflow-x:clip;padding:env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+main{max-width:560px;margin:0 auto}
+p{margin:0}
+.num{font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header{display:flex;align-items:center;gap:12px;padding:18px 0 6px}
+.badge{flex:none;background:var(--amber);color:#0b0b0c;font-weight:800;font-size:30px;line-height:1;padding:10px 13px;border-radius:12px}
+.where{flex:1}
+.where h1{font-size:19px;line-height:1.2;margin:0;font-weight:700;text-wrap:balance}
+.where p{color:var(--soft);font-size:14px;margin-top:2px}
+.round{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center}
+.round svg{width:20px;height:20px}
+.round.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.status{display:flex;align-items:center;gap:8px;color:var(--soft);font-size:14px;min-height:22px}
+.dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--mute)}
+.dot.ok{background:var(--green);animation:pulse 2s ease-out infinite}
+.dot.warn{background:var(--amber)}
+.dot.bad{background:var(--red)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #4ade8070}80%,100%{box-shadow:0 0 0 9px #4ade8000}}
+</style>
+<header>
+  <div class="badge num" role="img" aria-label="Bus 10">10</div>
+  <div class="where">
+    <h1>Opp Tg Katong Girls' Sch</h1>
+    <p>To Kent Ridge · stop 82071</p>
+  </div>
+  <button class="round" id="refresh" type="button" aria-label="Refresh now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+</header>
+<p class="status" id="status" aria-live="polite"><span class="dot" id="dot"></span><span id="fresh">Getting live times</span></p>
+
+<style>
+.hero{padding:22px 0 4px}
+.hero .lbl{color:var(--soft);font-size:17px}
+.big{font-size:clamp(84px,27vw,136px);line-height:1;font-weight:800;color:var(--amber);letter-spacing:-.03em;margin:6px 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;min-height:32px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px;color:var(--soft)}
+.chip.g{color:var(--green)}.chip.a{color:var(--amber)}.chip.r{color:var(--red)}
+.chip.live::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.sub{color:var(--soft);margin-top:12px;font-size:15px;min-height:22px}
+</style>
+<section class="hero" aria-label="Next bus">
+  <p class="lbl" id="heroLbl">Next bus in</p>
+  <div class="big num" id="heroTime">-</div>
+  <div class="chips" id="heroChips"></div>
+  <p class="sub num" id="heroSub"></p>
+</section>
+
+<style>
+.track{position:relative;height:44px;margin:22px 0 4px}
+.rail{position:absolute;left:0;right:0;top:19px;height:6px;border-radius:3px;background:var(--line)}
+.stopmk{position:absolute;left:0;top:10px;width:4px;height:24px;border-radius:2px;background:var(--amber)}
+.mk{position:absolute;top:7px;width:30px;height:30px;margin-left:-15px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;color:#0b0b0c;background:var(--ink);border:2px solid var(--bg);transition:left 1s linear}
+.mk.first{background:var(--amber)}
+.ticks{display:flex;justify-content:space-between;color:var(--mute);font-size:13px}
+</style>
+<div class="track" id="track" aria-hidden="true"><div class="rail"></div><div class="stopmk"></div></div>
+<div class="ticks num" id="ticks" aria-hidden="true"><span>Now</span><span>10</span><span>20</span><span>30 min</span></div>
+
+<style>
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:22px 0 12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.card .k{color:var(--soft);font-size:14px}
+.card .v{font-size:40px;font-weight:800;line-height:1.15;margin:2px 0 6px}
+.card .m{font-size:14px;color:var(--soft);display:grid;gap:1px}
+.card .m .g{color:var(--green)}.card .m .a{color:var(--amber)}.card .m .r{color:var(--red)}
+</style>
+<div class="cards">
+  <section class="card" aria-label="Bus after next"><p class="k">Bus after next</p><div class="v num" id="t2">-</div><p class="m num" id="m2">No time yet</p></section>
+  <section class="card" aria-label="The bus after that"><p class="k">After that</p><div class="v num" id="t3">-</div><p class="m num" id="m3">No time yet</p></section>
+</div>
+
+<style>
+.leave{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.leave .k{color:var(--soft);font-size:14px}
+.leave .v{font-size:30px;font-weight:800;line-height:1.15;color:var(--amber)}
+.leave .m{font-size:14px;color:var(--soft)}
+.step{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px}
+.step .row{display:flex;gap:8px}
+.step button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#1f1f22;font-size:22px;line-height:1}
+.step span{font-size:13px;color:var(--soft)}
+</style>
+<section class="leave" aria-label="When to leave">
+  <div>
+    <p class="k" id="leaveK">Leave in</p>
+    <div class="v num" id="leaveV">-</div>
+    <p class="m num" id="leaveM">Set how long you walk to the stop</p>
+  </div>
+  <div class="step">
+    <div class="row"><button type="button" id="minus" aria-label="Shorter walk">−</button><button type="button" id="plus" aria-label="Longer walk">+</button></div>
+    <span class="num" id="walk">5 min walk</span>
+  </div>
+</section>
+
+<style>
+.mapbox{position:relative;margin:12px 0 0;border-radius:18px;overflow:hidden;border:1px solid var(--line);height:clamp(260px,62vw,360px);background:#101012}
+#map{position:absolute;inset:0;background:#101012}
+.recenter{position:absolute;right:10px;top:10px;z-index:500;height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:#0b0b0ce6;font-size:14px}
+.mapnote{color:var(--soft);font-size:14px;margin-top:8px;min-height:20px}
+.pin{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font:800 14px/1 ui-rounded,system-ui,sans-serif;color:#0b0b0c;background:var(--ink);border:2px solid #0b0b0c;box-shadow:0 2px 6px #0009}
+.pin.first{background:var(--amber)}
+.pin.stop{width:auto;height:26px;padding:0 9px;border-radius:13px;background:#0b0b0c;color:var(--amber);border:2px solid var(--amber);font-size:13px;white-space:nowrap}
+.leaflet-container{font:inherit;background:#101012}
+.leaflet-control-attribution{background:#0b0b0cb3!important;color:var(--mute)!important;font-size:11px}
+.leaflet-control-attribution a{color:var(--soft)!important}
+</style>
+<div class="mapbox" id="mapbox"><div id="map" role="img" aria-label="Map of the stop and the buses on their way"></div><button type="button" class="recenter" id="recenter">Recenter</button></div>
+<p class="mapnote num" id="mapnote"></p>
+
+<style>
+footer{margin-top:22px;color:var(--mute);font-size:13px;display:grid;gap:10px}
+.wake{display:flex;align-items:center;gap:10px;color:var(--soft);font-size:15px;min-height:44px}
+.wake input{width:22px;height:22px;accent-color:var(--amber)}
+footer a{color:var(--soft)}
+</style>
+<footer>
+  <label class="wake" id="wakeRow" hidden><input type="checkbox" id="wake"> Keep the screen on</label>
+  <p>Live times from LTA DataMall's Bus Arrival feed (the same data SG Buses uses), via <a href="https://github.com/cheeaun/arrivelah">arrivelah</a>. They refresh every 15 seconds while this is open. Times are LTA's estimates; "Live GPS" means the bus is tracked, "Scheduled" means it hasn't left yet.</p>
+</footer>
+
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const STOP = { code: "82071", lat: 1.30726, lng: 103.89545 }, BUS = "10";
+const API = "https://arrivelah2.busrouter.sg/?id=" + STOP.code;
+const POLL = 15000, RETRY = 8000, DUE = 60000, GRACE = 120000;
+const LOAD = { SEA: ["Seats free", "g"], SDA: ["Standing", "a"], LSD: ["Crowded", "r"] };
+const TYPE = { DD: "Double deck", SD: "Single deck", BD: "Bendy bus" };
+const $ = id => document.getElementById(id);
+
+let buses = [], fetchedAt = 0, failing = false, busy = false, timer = 0, map = null, pins = [], fitted = false, lock = null;
+let walk = 5;
+try { const w = localStorage.getItem("bus10.walk"); if (w !== null && +w >= 1 && +w <= 30) walk = +w; } catch (e) {}
+
+const clockFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Singapore" });
+const clock = ms => clockFmt.format(new Date(ms));
+const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(r).padStart(2, "0"); };
+const km = (a, b) => { const t = x => x * Math.PI / 180, dLat = t(b.lat - a.lat), dLng = t(b.lng - a.lng); const h = Math.sin(dLat / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dLng / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
+const ago = ms => ms < 60000 ? Math.max(0, Math.round(ms / 1000)) + " s ago" : Math.round(ms / 60000) + " min ago";
+const alive = now => buses.filter(b => b.at + GRACE > now);
+const hasPos = b => b.lat > 0.5 && b.lng > 100;
+
+function parse(d) {
+  const s = d.services.find(v => v && String(v.no) === BUS);
+  if (!s) return [];
+  return [s.next, s.next2 ?? s.subsequent, s.next3]
+    .filter(n => n && n.time)
+    .map(n => ({ at: Date.parse(n.time), load: n.load, type: n.type, wab: n.feature === "WAB", gps: n.monitored === 1, lat: +n.lat || 0, lng: +n.lng || 0 }))
+    .filter(b => b.at > 0)
+    .sort((a, b) => a.at - b.at);
+}
+
+function fill(el, parts) {
+  el.replaceChildren(...parts.filter(Boolean).map(([text, cls]) => { const s = document.createElement("span"); s.textContent = text; if (cls) s.className = cls; return s; }));
+}
+
+function chips(b) {
+  if (!b) return [];
+  const L = LOAD[b.load];
+  return [L && [L[0], "chip " + L[1]], TYPE[b.type] && [TYPE[b.type], "chip"], [b.gps ? "Live GPS" : "Scheduled", b.gps ? "chip g live" : "chip"]];
+}
+
+// A card's lines: arrival time, how full it is, then deck and tracking.
+function details(b) {
+  if (!b) return [["No time yet"]];
+  const L = LOAD[b.load];
+  return [[clock(b.at)], L && [L[0], L[1]], [[TYPE[b.type], b.gps ? "GPS" : "Scheduled"].filter(Boolean).join(" · ")]];
+}
+
+function countdown(b, now) { return !b ? "-" : b.at - now <= DUE ? "Arr" : mmss(b.at - now); }
+
+// Marker positions on the line to the stop: 0 is the stop, the far end is 30 to 60 min away.
+const marks = [0, 1, 2].map(i => { const d = document.createElement("div"); d.className = "mk num" + (i ? "" : " first"); d.textContent = i + 1; d.hidden = true; $("track").append(d); return d; });
+
+function render() {
+  const now = Date.now(), list = alive(now), [b1, b2, b3] = list;
+
+  if (b1) {
+    const soon = b1.at - now <= DUE;
+    $("heroLbl").textContent = soon ? "Next bus" : "Next bus in";
+    $("heroTime").textContent = countdown(b1, now);
+    const far = hasPos(b1) ? " · " + km(STOP, b1).toFixed(1) + " km from the stop" : "";
+    $("heroSub").textContent = "Arrives about " + clock(b1.at) + far;
+  } else {
+    $("heroLbl").textContent = "Next bus";
+    $("heroTime").textContent = fetchedAt ? "None" : "-";
+    $("heroSub").textContent = fetchedAt ? "No bus 10 times right now" : failing ? "Can't reach the live feed yet" : "Getting live times";
+  }
+  fill($("heroChips"), chips(b1));
+
+  $("t2").textContent = countdown(b2, now); fill($("m2"), details(b2));
+  $("t3").textContent = countdown(b3, now); fill($("m3"), details(b3));
+
+  const last = list.length ? (list[list.length - 1].at - now) / 60000 : 0, span = [30, 45, 60, 90].find(s => s >= last + 3) || 90;
+  [...$("ticks").children].forEach((t, i) => { t.textContent = i === 0 ? "Now" : Math.round(span * i / 3) + (i === 3 ? " min" : ""); });
+  const w = $("track").clientWidth;
+  marks.forEach((m, i) => { const b = list[i]; m.hidden = !b; if (b) m.style.left = (15 + Math.min(1, Math.max(0, (b.at - now) / 60000 / span)) * (w - 30)) + "px"; });
+
+  const target = list.find(b => b.at - walk * 60000 - now > -20000);
+  $("walk").textContent = walk + " min walk";
+  if (!target) {
+    $("leaveK").textContent = "Leave in"; $("leaveV").textContent = "-";
+    $("leaveM").textContent = list.length ? "Too late for the buses listed" : "Waiting for bus times";
+  } else {
+    const left = target.at - walk * 60000 - now;
+    $("leaveK").textContent = left > 0 ? "Leave in" : "Leave";
+    $("leaveV").textContent = left > 0 ? mmss(left) : "Now";
+    $("leaveM").textContent = "for the " + clock(target.at) + " bus";
+  }
+
+  const age = now - fetchedAt;
+  $("dot").className = "dot " + (!fetchedAt ? (failing ? "bad" : "") : failing ? (age > 60000 ? "bad" : "warn") : "ok");
+  $("fresh").textContent = !fetchedAt ? (failing ? "Can't reach the live feed. Retrying" : "Getting live times")
+    : failing ? "Offline, last update " + ago(age) : "Live, updated " + ago(age);
+}
+
+function drawMap() {
+  if (!map) return;
+  const now = Date.now(), list = alive(now);
+  pins.forEach(p => p.remove());
+  pins = list.map((b, i) => hasPos(b) && L.marker([b.lat, b.lng], { keyboard: false, zIndexOffset: 100 - i, icon: L.divIcon({ className: "", html: '<div class="pin' + (i ? "" : " first") + '">' + (i + 1) + "</div>", iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(map)).filter(Boolean);
+  const b1 = list[0];
+  $("mapnote").textContent = !b1 ? "" : hasPos(b1) ? "Bus 1 is " + km(STOP, b1).toFixed(1) + " km from the stop in a straight line" : "Bus 1 has no position yet, so it may not have left the interchange";
+  if (!fitted && list.some(hasPos)) { fit(); fitted = true; }
+}
+
+function fit() {
+  if (!map) return;
+  const first = alive(Date.now()).find(hasPos);
+  if (first) map.fitBounds([[STOP.lat, STOP.lng], [first.lat, first.lng]], { padding: [48, 48], maxZoom: 16 });
+  else map.setView([STOP.lat, STOP.lng], 16);
+}
+
+async function poll() {
+  if (busy) return;
+  busy = true; clearTimeout(timer); $("refresh").classList.add("spin");
+  try {
+    const ctl = new AbortController(), cut = setTimeout(() => ctl.abort(), 8000);
+    const r = await fetch(API, { cache: "no-store", signal: ctl.signal });
+    clearTimeout(cut);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const d = await r.json();
+    if (!d || !Array.isArray(d.services)) throw new Error("No services list");
+    buses = parse(d); fetchedAt = Date.now(); failing = false;
+  } catch (e) {
+    failing = true;
+  }
+  busy = false; $("refresh").classList.remove("spin");
+  render(); drawMap();
+  if (!document.hidden) timer = setTimeout(poll, failing ? RETRY : POLL);
+}
+
+function setWalk(n) {
+  walk = Math.min(30, Math.max(1, n));
+  try { localStorage.setItem("bus10.walk", walk); } catch (e) {}
+  render();
+}
+
+async function keepAwake(on) {
+  try {
+    if (on && !lock) { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => { lock = null; }); }
+    if (!on && lock) { await lock.release(); lock = null; }
+  } catch (e) { $("wake").checked = false; }
+}
+
+if (window.L) {
+  map = L.map("map", { zoomControl: false, attributionControl: true }).setView([STOP.lat, STOP.lng], 16);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>' }).addTo(map);
+  L.marker([STOP.lat, STOP.lng], { keyboard: false, zIndexOffset: 200, icon: L.divIcon({ className: "", html: '<div class="pin stop">Your stop</div>', iconSize: [86, 26], iconAnchor: [43, 13] }) }).addTo(map);
+} else {
+  $("mapbox").hidden = true;
+}
+
+if ("wakeLock" in navigator) {
+  $("wakeRow").hidden = false;
+  try { $("wake").checked = localStorage.getItem("bus10.wake") === "1"; } catch (e) {}
+  if ($("wake").checked) keepAwake(true);
+  $("wake").addEventListener("change", e => { try { localStorage.setItem("bus10.wake", e.target.checked ? "1" : "0"); } catch (x) {} keepAwake(e.target.checked); });
+}
+
+$("refresh").addEventListener("click", poll);
+$("recenter").addEventListener("click", fit);
+$("minus").addEventListener("click", () => setWalk(walk - 1));
+$("plus").addEventListener("click", () => setWalk(walk + 1));
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { clearTimeout(timer); return; }
+  poll();
+  if ($("wake").checked) keepAwake(true);
+});
+addEventListener("online", poll);
+addEventListener("pageshow", e => { if (e.persisted) poll(); });
+new ResizeObserver(render).observe($("track"));
+setInterval(render, 1000);
+render();
+poll();
+}
+</script>
+</body>
+</html>

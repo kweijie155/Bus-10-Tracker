@@ -1,0 +1,14 @@
+{
+  "name": "Bus 10 live",
+  "short_name": "Bus 10",
+  "description": "Live arrival times for bus 10 at Opp Tg Katong Girls' Sch, towards Kent Ridge.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0b0c",
+  "theme_color": "#0b0b0c",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

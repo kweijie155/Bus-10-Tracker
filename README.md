@@ -1,0 +1,25 @@
+# Bus 10 Tracker
+
+Live arrival times for bus 10 at Opp Tg Katong Girls' Sch (stop 82071), towards Kent Ridge. While it's open, it refreshes every 15 seconds and shows:
+
+- a countdown to the next bus, the bus after next and the one after that
+- how full each bus is (seats free, standing, crowded) and whether its time is GPS-tracked or scheduled
+- when to leave home, based on your walking time to the stop
+- a map with the stop and the buses on their way
+
+## Put it on your iPhone
+
+1. In this repo, open Settings > Pages. Under "Build and deployment", set Source to "Deploy from a branch", Branch to `main` and folder `/ (root)`, then Save.
+2. After a minute or two, open https://kweijie155.github.io/Bus-10-Tracker/ in Safari.
+3. Tap Share > Add to Home Screen. It opens full screen like an app.
+
+GitHub Pages only works on a private repo with GitHub Pro, Team or Enterprise. On a free account, make the repo public first (Settings > General > Danger Zone > Change visibility). Either way, anyone with the link can open the site.
+
+## Data
+
+Bus times come from LTA DataMall's Bus Arrival API, the same feed the SG Buses app uses, through [arrivelah](https://github.com/cheeaun/arrivelah), which needs no API key. Map tiles are © OpenStreetMap contributors © CARTO.
+
+## Files
+
+- `index.html`: the whole app (HTML, CSS and JavaScript in one file)
+- `manifest.webmanifest`, `icon-180.png`, `icon-512.png`: the Home Screen name and icon
