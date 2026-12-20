@@ -4,8 +4,10 @@ Live arrival times for bus 10 at Opp Tg Katong Girls' Sch (stop 82071), towards 
 
 - a countdown to the next bus, the bus after next and the one after that
 - how full each bus is (seats free, standing, crowded) and whether its time is GPS-tracked or scheduled
-- when to leave home, based on your walking time to the stop
+- where buses 1, 2 and 3 are on a row of tiles counting down to the stop
 - a map with the stop and the buses on their way
+
+The look borrows the Peranakan tiles and shophouse colours of Katong, the stop's neighbourhood.
 
 ## Put it on your iPhone
 
