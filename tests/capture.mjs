@@ -45,7 +45,7 @@ const reply = (kind, id) => {
 
 const server = await serve();
 const browser = await launch();
-async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait = 1800, width = 390, height = 844, full = true, mobile = true, hash = "", geo, saved } = {}) {
+async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait = 1800, width = 390, height = 844, full = true, mobile = true, hash = "", geo, saved, scroll = 0 } = {}) {
   const page = await browser.newPage();
   await page.evaluateOnNewDocument(list => { try { localStorage.setItem("bus10.saved", JSON.stringify(list || [])); } catch (e) {} }, saved || []);
   if (geo) { await browser.defaultBrowserContext().overridePermissions("http://127.0.0.1:8765", ["geolocation"]); await page.setGeolocation(geo); }
@@ -66,7 +66,10 @@ async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait =
   await page.goto(APP + hash, { waitUntil: "load" });
   await new Promise(r => setTimeout(r, wait));
   await page.evaluate(() => document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} }));
-  await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: full });
+  if (scroll) { await page.evaluate(y => { document.getElementById("scroller").scrollTop = y; }, scroll); await new Promise(r => setTimeout(r, 300)); }
+  // The app scrolls inside its own panel, so a full-length picture needs a window as tall as that panel.
+  if (full) { const h = await page.evaluate(() => Math.max(innerHeight, document.getElementById("scroller").scrollHeight)); await page.setViewport({ width, height: h, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile }); await new Promise(r => setTimeout(r, 400)); }
+  await page.screenshot({ path: `${OUT}/${name}.png` });
   if (errors.length) console.log(name, "errors", errors);
   await page.close();
 }
@@ -86,6 +89,7 @@ await shot("nearby-saved-390", { hash: "#near", geo: atHome, saved: ["82079", "0
 await shot("stop-390", { hash: "#stop/82079", full: false });
 await shot("stop-320", { hash: "#stop/82079", width: 320, height: 640, full: false });
 await shot("bus-at-stop-390", { hash: "#stop/82079/31", full: false });
+await shot("scrolled-390", { full: false, scroll: 520 });
 await browser.close();
 server.close();
 console.log("saved", fs.readdirSync(OUT).join(" "));

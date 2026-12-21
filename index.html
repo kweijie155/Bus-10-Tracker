@@ -18,17 +18,27 @@
 [hidden]{display:none!important}
 :root{
   color-scheme:dark;
-  --bg:#0a0c10;--card:#11141b;--card-hi:#161a23;--line:#ffffff12;--line-hi:#ffffff21;
-  --ink:#f2f4f8;--soft:#a7aebc;--mute:#7b8294;
+  --bg:#0a0c10;--card:#11141b;--card-hi:#161a23;--line:#ffffff1c;--line-hi:#ffffff2b;
+  --ink:#f2f4f8;--soft:#aab1bf;--mute:#959cad;
+  --nums:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,Inter,sans-serif;
+  --ease:cubic-bezier(.16,1,.3,1);
   --c1:#8ea6ff;--c2:#5fd3b3;--c3:#f29db8;
   --ok:#5fd38f;--warn:#e9b75f;--bad:#f27a7d;
   --r:22px;
 }
 *{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 html{background:var(--bg);color:var(--ink)}
-body{margin:0;position:relative;isolation:isolate;font:16px/1.45 system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,Inter,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+body{font:16px/1.45 system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,Inter,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+/* The page scrolls inside this full-screen panel, not the window. The panel reaches 40 px past the right edge of the
+   screen, so the phone draws its scroll bar off-screen where it can't be seen; browsers that allow it hide it outright too. */
+.app{position:fixed;inset:0;overflow:hidden}
+.scroller{position:absolute;top:0;bottom:0;left:0;right:-40px;padding-right:40px;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;scrollbar-width:none;isolation:isolate}
+.scroller::-webkit-scrollbar{display:none;width:0;height:0;background:transparent}
 /* A soft glow behind the ring, like a night sky over the stop. */
-body::before{content:"";position:absolute;inset:0 0 auto;height:680px;z-index:-1;pointer-events:none;background:radial-gradient(60% 42% at 50% 36%,#8ea6ff1f,transparent 72%),radial-gradient(120% 50% at 50% 0,#1a2134,transparent 75%)}
+.scroller::before{content:"";position:absolute;left:0;right:40px;top:0;height:680px;z-index:-1;pointer-events:none;background:radial-gradient(60% 42% at 50% 36%,#8ea6ff1f,transparent 72%),radial-gradient(120% 50% at 50% 0,#1a2134,transparent 75%)}
+.view{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 ::selection{background:#8ea6ff40}
 p{margin:0}
 .num{font-variant-numeric:tabular-nums}
@@ -38,14 +48,29 @@ a{color:var(--c1);text-underline-offset:3px}
 .wrap{max-width:560px;margin:0 auto;padding:0 max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
 .panel{background:linear-gradient(180deg,var(--card-hi),var(--card));border:1px solid var(--line);border-radius:var(--r)}
 .cap{color:var(--mute);font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+/* Moving between screens: deeper screens slide in from the right, going back slides them away, switching tabs fades. */
+.tabs{view-transition-name:tabs}
+html[data-nav=push]::view-transition-old(root){animation:.34s var(--ease) both vt-out-left}
+html[data-nav=push]::view-transition-new(root){animation:.34s var(--ease) both vt-in-right}
+html[data-nav=pop]::view-transition-old(root){animation:.34s var(--ease) both vt-out-right;z-index:1}
+html[data-nav=pop]::view-transition-new(root){animation:.34s var(--ease) both vt-in-left}
+html[data-nav=fade]::view-transition-old(root){animation:.16s ease-out both vt-fade-out}
+html[data-nav=fade]::view-transition-new(root){animation:.2s ease-out both vt-fade-in}
+@keyframes vt-in-right{from{transform:translateX(100%)}}
+@keyframes vt-out-left{to{transform:translateX(-28%);opacity:.6}}
+@keyframes vt-in-left{from{transform:translateX(-28%);opacity:.6}}
+@keyframes vt-out-right{to{transform:translateX(100%)}}
+@keyframes vt-fade-out{to{opacity:0}}
+@keyframes vt-fade-in{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-.top{padding-top:env(safe-area-inset-top)}
-.top .wrap{display:flex;align-items:center;gap:12px;padding-top:14px;padding-bottom:4px;min-height:62px}
+.top{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top);border-bottom:1px solid transparent;transition:background-color .25s,border-color .25s}
+.scrolled .top{background:#0a0c10d6;-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3);border-bottom-color:var(--line)}
+.top .wrap{display:flex;align-items:center;gap:12px;padding-top:10px;padding-bottom:8px;min-height:62px}
 .plate{flex:none;display:grid;place-items:center;min-width:48px;height:42px;padding:0 10px;border-radius:14px;background:linear-gradient(145deg,#2c3759,#191f33);border:1px solid var(--line-hi);color:#fff;font-weight:700;font-size:21px;line-height:1;letter-spacing:-.01em}
 .where{flex:1}
 .where h1{font-size:17px;line-height:1.25;margin:0;font-weight:600;text-wrap:balance}
@@ -55,12 +80,16 @@ a{color:var(--c1);text-underline-offset:3px}
 .refresh svg{width:19px;height:19px}
 .refresh.spin svg{animation:spin .8s linear infinite}
 .refresh.busy svg{animation:blink 1s ease-in-out infinite}
+.star.pop svg{animation:pop .36s cubic-bezier(.2,.8,.2,1.4)}
+@keyframes pop{40%{transform:scale(1.3)}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes blink{50%{opacity:.35}}
-.back{flex:none;display:grid;place-items:center;width:36px;height:44px;margin:0 -6px 0 -10px;color:var(--ink);border-radius:12px}
+.back{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:0 -10px 0 -14px;color:var(--ink);border-radius:12px}
 .back svg{width:24px;height:24px}
-.status{display:flex;align-items:center;gap:8px;width:fit-content;max-width:100%;margin:16px auto 0;padding:6px 13px;border-radius:99px;background:#ffffff09;border:1px solid var(--line);color:var(--soft);font-size:13px;min-height:32px}
-.dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.status{display:flex;align-items:center;gap:8px;width:fit-content;max-width:100%;margin:10px auto 0;padding:6px 14px;border-radius:99px;background:#ffffff0b;border:1px solid var(--line);color:var(--soft);font-size:13px;min-height:36px;transition:background-color .2s}
+.status:active{background:#ffffff1a}
+.status.busy .dot{animation:blink .8s ease-in-out infinite}
+.dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--mute);transition:background-color .3s}
 .dot.ok{background:var(--ok)}
 .dot.ping{animation:pulse 1.6s ease-out}
 .dot.warn{background:var(--warn)}
@@ -68,8 +97,10 @@ a{color:var(--c1);text-underline-offset:3px}
 @keyframes pulse{0%{box-shadow:0 0 0 0 #5fd38f66}80%,100%{box-shadow:0 0 0 8px #5fd38f00}}
 </style>
 
+<div class="app"><div class="scroller" id="scroller">
+
 <!-- View 1: the ring view. The Bus 10 tab shows bus 10 at stop 82071; a bus picked on the Nearby tab uses the same view. -->
-<div id="viewHome">
+<div class="view" id="viewHome">
 <header class="top">
   <div class="wrap">
     <a class="back" id="back" href="#near" aria-label="Back to the stop" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
@@ -83,39 +114,49 @@ a{color:var(--c1);text-underline-offset:3px}
 </header>
 
 <main class="wrap">
-<p class="status" id="status"><span class="dot" id="dot"></span><span id="fresh">Getting live times</span></p>
+<button class="status" id="status" type="button"><span class="dot" id="dot"></span><span id="fresh">Getting live times</span><span class="sr">. Tap to refresh.</span></button>
+<p class="sr" id="announce" aria-live="polite"></p>
 
 <style>
 .hero{display:grid;justify-items:center;text-align:center;padding:18px 0 0}
-.ring{position:relative;width:min(78vw,300px);aspect-ratio:1;display:grid;place-items:center}
+.ring{position:relative;width:min(72vw,272px);aspect-ratio:1;display:grid;place-items:center}
+.ring.arrive{animation:arrive .6s cubic-bezier(.2,.8,.2,1)}
+@keyframes arrive{40%{transform:scale(1.035)}}
 .ring svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .ring .spin-g{transform:rotate(-90deg);transform-origin:100px 100px}
-.ring .track{fill:none;stroke:#ffffff10;stroke-width:9}
-.ring .arc{fill:none;stroke:url(#arcG);stroke-width:9;stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.16,1,.3,1)}
-.ring .halo{fill:var(--c1);opacity:.28}
+.ring .track{fill:none;stroke:#ffffff1f;stroke-width:9}
+.ring .arc{fill:none;stroke:url(#arcG);stroke-width:9;stroke-linecap:round;transition:stroke-dashoffset .9s var(--ease),stroke .3s}
+.ring .dotg{transform-origin:100px 100px;transition:transform .9s var(--ease),opacity .3s}
+.ring .halo{fill:var(--c1);opacity:.28;transition:fill .3s}
 .ring .head{fill:#fff}
-.ring.empty .arc,.ring.empty .halo,.ring.empty .head{opacity:0}
-.ring.now .arc{animation:breathe 2.4s ease-in-out infinite}
-@keyframes breathe{50%{opacity:.55}}
+.ring.empty .arc,.ring.empty .dotg,.ring.far .dotg{opacity:0}
+.ring.now .arc{animation:breathe 3s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.7}}
 .ring .in{position:relative;display:grid;justify-items:center;gap:4px;padding:0 14%}
 .hero .lbl{color:var(--soft);font-size:15px;font-weight:500}
-.big{font-size:clamp(54px,19vw,80px);line-height:1;font-weight:300;letter-spacing:-.035em;color:var(--ink)}
-.big.long{font-size:clamp(40px,12.5vw,54px)}
+.big{font-family:var(--nums);font-size:clamp(50px,17vw,74px);line-height:1;font-weight:500;letter-spacing:-.03em;color:var(--ink);transition:color .3s}
+.big.long{font-size:clamp(34px,11vw,46px)}
+.big.jump{animation:jump .9s ease-out}
+@keyframes jump{0%{color:var(--c1);text-shadow:0 0 24px #8ea6ff99}}
 .big.wait{color:var(--mute)}
 .big.off{color:var(--bad)}
 .old .big,.cards.old .card .v{color:var(--mute)}
 .old .ring .arc{stroke:var(--mute)}
 .old .ring .halo{fill:var(--mute)}
-.old .mark{background:var(--mute);box-shadow:none}
+.old .mark.b1,.old .mark.b2,.old .mark.b3{background:var(--mute);box-shadow:none}
+.old .pips{color:var(--mute)!important}
+.old .chip.track.live::before{background:var(--mute)}
+.nobus .approach,.nobus .cards{display:none}
 .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;min-height:32px;margin-top:16px}
 .chips:empty{display:none}
 .chip{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:99px;background:#ffffff0b;border:1px solid var(--line);font-size:13.5px;font-weight:500;color:var(--ink)}
-.chip .pips{color:var(--c1)}
 .chip.track::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--mute)}
 .chip.track.live::before{background:var(--ok)}
-.pips{display:inline-flex;gap:2px}
-.pips i{width:4px;height:12px;border-radius:2px;background:#ffffff26}
+/* Crowding is always green, amber or red, wherever it shows. */
+.pips{display:inline-flex;gap:2px;transition:color .3s}
+.pips i{width:5px;height:13px;border-radius:2px;background:#ffffff45}
 .pips i.f{background:currentColor}
+.pips.SEA{color:var(--ok)}.pips.SDA{color:var(--warn)}.pips.LSD{color:var(--bad)}
 .sub{color:var(--soft);margin-top:12px;font-size:14px;min-height:21px}
 </style>
 <section class="hero" aria-label="Next bus">
@@ -125,11 +166,11 @@ a{color:var(--c1);text-underline-offset:3px}
       <g class="spin-g">
         <circle class="track" cx="100" cy="100" r="88"/>
         <circle class="arc" id="arc" cx="100" cy="100" r="88"/>
-        <circle class="halo" id="halo" cx="188" cy="100" r="11"/>
-        <circle class="head" id="head" cx="188" cy="100" r="5"/>
+        <g class="dotg" id="dotg"><circle class="halo" cx="188" cy="100" r="11"/><circle class="head" cx="188" cy="100" r="5"/></g>
       </g>
     </svg>
-    <div class="in">
+    <p class="sr" id="heroSr"></p>
+    <div class="in" aria-hidden="true">
       <p class="lbl" id="heroLbl">Next bus in</p>
       <div class="big num" id="heroTime">-</div>
     </div>
@@ -141,9 +182,9 @@ a{color:var(--c1);text-underline-offset:3px}
 <style>
 .approach{margin:26px 0 0;padding:16px 18px 12px}
 .rail{position:relative;height:34px;margin:12px 13px 0}
-.rail::before{content:"";position:absolute;left:-13px;right:-13px;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:#ffffff12}
+.rail::before{content:"";position:absolute;left:-13px;right:-13px;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:#ffffff26}
 .rail::after{content:"";position:absolute;left:0;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--bg);border:2px solid var(--soft)}
-.mark{position:absolute;top:50%;z-index:1;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;line-height:1;color:#0a0c10;transition:left .9s cubic-bezier(.16,1,.3,1)}
+.mark{position:absolute;top:50%;z-index:1;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;line-height:1;color:#0a0c10;transition:left .9s var(--ease),background-color .3s,box-shadow .3s}
 .mark.b1{background:var(--c1);box-shadow:0 0 0 4px #8ea6ff24,0 0 18px #8ea6ff59}
 .mark.b2{background:var(--c2);box-shadow:0 0 0 4px #5fd3b324,0 0 18px #5fd3b359}
 .mark.b3{background:var(--c3);box-shadow:0 0 0 4px #f29db824,0 0 18px #f29db859}
@@ -165,12 +206,14 @@ a{color:var(--c1);text-underline-offset:3px}
 .card{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:0;align-content:start;padding:15px 16px 16px}
 .card .k{display:flex;align-items:center;gap:8px;color:var(--soft);font-size:13.5px;font-weight:500;align-self:start}
 .sw{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:2px solid currentColor;font-size:12px;font-weight:700;line-height:1}
-.card.b2 .sw,.card.b2 .pips{color:var(--c2)}
-.card.b3 .sw,.card.b3 .pips{color:var(--c3)}
-.card .v{font-size:clamp(32px,10.5vw,42px);font-weight:300;line-height:1.1;letter-spacing:-.035em;margin:10px 0 8px;color:var(--ink)}
+.card.b2 .sw{color:var(--c2)}
+.card.b3 .sw{color:var(--c3)}
+.card .v{font-family:var(--nums);font-size:clamp(30px,10vw,40px);font-weight:500;line-height:1.1;letter-spacing:-.03em;margin:8px 0 6px;color:var(--ink);transition:color .3s}
 .card .v.long{font-size:clamp(24px,7.5vw,30px)}
 .card .v.none{color:var(--mute)}
 .card .m{font-size:13.5px;color:var(--soft);display:grid;gap:3px}
+.card .m .x{font-size:12.5px;color:var(--mute)}
+.card .m .x span{white-space:nowrap}
 .card .m .load{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
 </style>
 <div class="cards">
@@ -186,9 +229,10 @@ a{color:var(--c1);text-underline-offset:3px}
 .pin{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font:700 14px/1 system-ui,-apple-system,sans-serif;color:#0a0c10;background:var(--c1);border:2px solid #0a0c10;box-shadow:0 0 0 3px #8ea6ff40,0 2px 12px #000c}
 .pin.b2{background:var(--c2);box-shadow:0 0 0 3px #5fd3b340,0 2px 12px #000c}
 .pin.b3{background:var(--c3);box-shadow:0 0 0 3px #f29db840,0 2px 12px #000c}
-.pin.stop{width:auto;height:28px;padding:0 11px;border-radius:99px;background:var(--ink);color:#0a0c10;border:0;font-size:13px;white-space:nowrap;box-shadow:0 0 0 3px #ffffff26,0 2px 12px #000c}
+.pin.stop{position:relative;width:auto;height:28px;padding:0 11px;border-radius:99px;background:var(--ink);color:#0a0c10;border:0;font-size:13px;white-space:nowrap;box-shadow:0 2px 12px #000c}
+.pin.stop::after{content:"";position:absolute;left:50%;bottom:-5px;width:11px;height:11px;margin-left:-5.5px;background:var(--ink);transform:rotate(45deg);border-radius:0 0 2px 0}
 .leaflet-container{font:inherit;background:#19282f}
-.leaflet-control-attribution{background:#0a0c10b3!important;color:var(--mute)!important;font-size:11px}
+.leaflet-control-attribution{background:#0a0c10b3!important;color:var(--mute)!important;font-size:10.5px;white-space:nowrap}
 .leaflet-control-attribution a{color:var(--soft)!important}
 </style>
 <div class="mapbox" id="mapbox" hidden><div id="map" role="img" aria-label="Map of the stop and the buses on their way"></div><button type="button" class="recenter" id="recenter">Recenter</button></div>
@@ -217,6 +261,8 @@ footer{margin-top:18px;color:var(--mute);font-size:13px;display:grid;gap:10px}
 .note:empty{display:none}
 .sec{margin-top:22px}
 .star[aria-pressed=true]{color:var(--warn);border-color:#e9b75f59;background:#e9b75f14}
+.mini{display:inline-block;width:13px;height:13px;margin-left:6px;vertical-align:-1px;color:var(--warn)}
+.tag{display:inline-block;margin-right:7px;padding:0 7px;border-radius:99px;background:#8ea6ff24;color:var(--c1);font-size:11.5px;font-weight:600;vertical-align:2px}
 .star[aria-pressed=true] svg{fill:currentColor}
 .list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
 .row{display:flex;align-items:center;gap:12px;min-height:66px;padding:12px 12px 12px 16px;border-radius:18px;background:linear-gradient(180deg,var(--card-hi),var(--card));border:1px solid var(--line);color:var(--ink);text-decoration:none}
@@ -229,16 +275,15 @@ footer{margin-top:18px;color:var(--mute);font-size:13px;display:grid;gap:10px}
 .rd small{color:var(--mute);font-size:12px}
 .chev{flex:none;width:16px;height:16px;color:var(--mute)}
 .badge{flex:none;display:grid;place-items:center;min-width:56px;height:42px;padding:0 10px;border-radius:14px;background:linear-gradient(145deg,#2c3759,#191f33);border:1px solid var(--line-hi);color:#fff;font-weight:700;font-size:18px;line-height:1}
-.next{font-size:26px;font-weight:300;letter-spacing:-.03em;line-height:1;white-space:nowrap}
+.next{font-family:var(--nums);font-size:26px;font-weight:500;letter-spacing:-.03em;line-height:1;white-space:nowrap}
 .next small{font-size:13px;color:var(--soft);letter-spacing:0;margin-left:3px;font-weight:400}
-.pips.SEA{color:var(--ok)}.pips.SDA{color:var(--warn)}.pips.LSD{color:var(--bad)}
 .list.old .next,.list.old .later{color:var(--mute)}
 .list.old .pips{color:var(--mute)}
 @media (max-width:360px){.row{gap:10px;padding-left:12px}.badge{min-width:46px;height:38px;font-size:16px;padding:0 8px}.next{font-size:22px}.rt b{font-size:15px}}
 </style>
 
 <!-- View 2: bus stops nearest to you, or found by search. -->
-<div id="viewNear" hidden>
+<div class="view" id="viewNear" hidden>
 <header class="top">
   <div class="wrap">
     <div class="where">
@@ -258,7 +303,7 @@ footer{margin-top:18px;color:var(--mute);font-size:13px;display:grid;gap:10px}
 </div>
 
 <!-- View 3: every bus at one stop. Tap a bus for its ring view. -->
-<div id="viewStop" hidden>
+<div class="view" id="viewStop" hidden>
 <header class="top">
   <div class="wrap">
     <a class="back" href="#near" aria-label="Back to nearby stops"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
@@ -267,15 +312,16 @@ footer{margin-top:18px;color:var(--mute);font-size:13px;display:grid;gap:10px}
       <p id="sSub"></p>
     </div>
     <button class="refresh star" id="star" type="button" aria-pressed="false" aria-label="Save this stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.85-4.2 4.1 1 5.8L12 16.9l-5.2 2.75 1-5.8-4.2-4.1 5.8-.85z"/></svg></button>
-    <button class="refresh" id="sRefresh" type="button" aria-label="Refresh now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
   </div>
 </header>
 <main class="wrap">
-  <p class="status"><span class="dot" id="sDot"></span><span id="sFresh">Getting live times</span></p>
+  <button class="status" id="sStatus" type="button"><span class="dot" id="sDot"></span><span id="sFresh">Getting live times</span><span class="sr">. Tap to refresh.</span></button>
   <ul class="list" id="svcList"></ul>
   <p class="note" id="sNote"></p>
 </main>
 </div>
+
+</div></div>
 
 <style>
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:1000;display:flex;justify-content:center;gap:6px;padding:6px max(16px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#0a0c10e0;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line)}
@@ -285,7 +331,7 @@ footer{margin-top:18px;color:var(--mute);font-size:13px;display:grid;gap:10px}
 .tab[aria-current=page] svg{color:var(--c1)}
 </style>
 <nav class="tabs" aria-label="Views">
-  <a class="tab" id="tabHome" href="#" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" opacity=".35"/><path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"/></svg>Bus 10</a>
+  <a class="tab" id="tabHome" href="#" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="15" rx="3.2"/><path d="M5 11h14M8.5 18v2.5M15.5 18v2.5"/><circle cx="8.6" cy="14.6" r=".6" fill="currentColor"/><circle cx="15.4" cy="14.6" r=".6" fill="currentColor"/></svg>Bus 10</a>
   <a class="tab" id="tabNear" href="#near"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Nearby</a>
 </nav>
 
@@ -338,18 +384,20 @@ const stopOf = code => (STOPS && STOPS.byCode[code]) || (code === HOME.stop.code
 const placeName = code => STOPS && STOPS.byCode[code] ? STOPS.byCode[code].name : "";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-function pips(n) { const p = el("span", "pips"); p.setAttribute("aria-hidden", "true"); for (let i = 1; i <= 3; i++) p.append(el("i", i <= n ? "f" : "")); return p; }
-function loadEl(b, cls) { const L = LOAD[b.load]; if (!L) return null; const s = el("span", cls); s.append(pips(L[1]), L[0]); return s; }
+function pips(n, k) { const p = el("span", "pips " + (k || "")); p.setAttribute("aria-hidden", "true"); for (let i = 1; i <= 3; i++) p.append(el("i", i <= n ? "f" : "")); return p; }
+function loadEl(b, cls) { const L = LOAD[b.load]; if (!L) return null; const s = el("span", cls); s.append(pips(L[1], b.load), L[0]); return s; }
 
 function chips(b) {
   if (!b) return [];
   return [loadEl(b, "chip"), TYPE[b.type] && el("span", "chip", TYPE[b.type]), el("span", "chip track" + (b.gps ? " live" : ""), b.gps ? "Live GPS" : "Scheduled")].filter(Boolean);
 }
 
-// A card's lines: arrival time, how full it is, deck, then tracking.
+// "Double deck · Live GPS": if the card is too narrow it breaks between the two, never inside one.
+function deckAndGps(b) { const s = el("span", "x"), parts = [TYPE[b.type], b.gps ? "Live GPS" : "Scheduled"].filter(Boolean); parts.forEach((t, i) => { if (i) s.append(" · "); s.append(el("span", "", t)); }); return s; }
+// A card's lines: arrival time, how full it is, then deck and tracking together.
 function details(b) {
   if (!b) return [el("span", "", failing ? "Waiting for the feed" : "No time yet")];
-  return [el("span", "", clock(b.at)), loadEl(b, "load"), TYPE[b.type] && el("span", "", TYPE[b.type]), el("span", "", b.gps ? "Live GPS" : "Scheduled")].filter(Boolean);
+  return [el("span", "", clock(b.at)), loadEl(b, "load"), deckAndGps(b)].filter(Boolean);
 }
 
 function countdown(b, now) { return !b ? "-" : b.at - now <= DUE ? "Now" : mmss(b.at - now); }
@@ -357,14 +405,18 @@ function countdown(b, now) { return !b ? "-" : b.at - now <= DUE ? "Now" : mmss(
 // The ring around the countdown closes as bus 1 comes within 30 minutes; the bright dot is the bus.
 const R = 88, ROUND = 2 * Math.PI * R;
 $("arc").style.strokeDasharray = ROUND;
+let wasNow = false;
 function drawRing(b1, now) {
-  const p = b1 ? Math.min(1, Math.max(0, 1 - (b1.at - now) / (RING * 60000))) : 0, a = 2 * Math.PI * p;
+  const p = b1 ? Math.min(1, Math.max(0, 1 - (b1.at - now) / (RING * 60000))) : 0, isNow = !!b1 && b1.at - now <= DUE;
   $("arc").style.strokeDashoffset = ROUND * (1 - p);
-  const x = (100 + R * Math.cos(a)).toFixed(2), y = (100 + R * Math.sin(a)).toFixed(2);
-  ["halo", "head"].forEach(id => { $(id).setAttribute("cx", x); $(id).setAttribute("cy", y); });
+  $("dotg").style.transform = "rotate(" + (p * 360).toFixed(2) + "deg)";   // the dot turns with the arc, so they move together
   $("ring").classList.toggle("empty", !b1);
-  $("ring").classList.toggle("now", !!b1 && b1.at - now <= DUE);
+  $("ring").classList.toggle("far", !!b1 && p === 0);                      // over 30 min away: no dot at 12 o'clock, where "Now" would be
+  $("ring").classList.toggle("now", isNow);
+  if (isNow && !wasNow) { $("ring").classList.remove("arrive"); void $("ring").offsetWidth; $("ring").classList.add("arrive"); }
+  wasNow = isNow;
 }
+const spoken = (b, now) => { const s = Math.max(0, Math.ceil((b.at - now) / 1000)), m = Math.floor(s / 60); return b.at - now <= DUE ? "arriving now" : "in " + (m >= 60 ? Math.floor(m / 60) + " hour " + (m % 60) + " minutes" : m + " minutes " + (s % 60) + " seconds"); };
 
 // The approach line: buses 1 to 3 as dots sliding towards "Now" over a span of 30 to 90 minutes. Dots never overlap.
 const marks = [1, 2, 3].map(n => { const m = el("span", "mark num b" + n, String(n)); m.hidden = true; $("rail").append(m); return m; });
@@ -394,6 +446,7 @@ function renderRing(now) {
   // Times from an old reply, or from before the feed dropped, are greyed so they never pass for live.
   const old = !!fetchedAt && (stale || failing) && !!b1;
   parts.forEach(p => p.classList.toggle("old", old));
+  $("viewHome").classList.toggle("nobus", !b1 && (!!fetchedAt || failing));   // no bus: the ring says so once, no empty cards or line
 
   if (b1) {
     const lbl = b1.at - now <= DUE ? "Next bus" : "Next bus in";
@@ -408,7 +461,8 @@ function renderRing(now) {
     $("heroSub").textContent = failing ? "Retrying every 8 s. Tap refresh to try now." : fetchedAt ? "No bus " + ctx.bus + " times right now" : "Getting live times";
   }
   const off = !b1 && failing;
-  $("heroTime").className = "big num" + (long(b1) || off ? " long" : "") + (off ? " off" : "") + (!b1 && !failing && !fetchedAt ? " wait" : "");
+  setText($("heroSr"), b1 ? (old ? "Last known: " : "") + "Bus " + ctx.bus + " " + spoken(b1, now) + ", at about " + clock(b1.at) : $("heroLbl").textContent + ": " + $("heroTime").textContent + ". " + $("heroSub").textContent);
+  $("heroTime").className = "big num" + (long(b1) || (!b1 && (failing || fetchedAt)) ? " long" : "") + (off ? " off" : "") + (!b1 && !failing && !fetchedAt ? " wait" : "") + (jumpAt && now - jumpAt < 900 ? " jump" : "");
   $("heroChips").replaceChildren(...chips(b1));
   drawRing(b1, now);
 
@@ -464,7 +518,11 @@ function status(now) {
     : failing ? "Offline, last update " + ago(age) : stale ? "Updating, last update " + ago(age) : "Live, updated " + ago(age);
   ["dot", "sDot"].forEach(id => { $(id).className = cls; });
   ["fresh", "sFresh"].forEach(id => setText($(id), txt));
+  const mood = !fetchedAt ? (failing ? "off" : "") : failing ? "off" : stale ? "old" : "live";
+  if (mood && lastMood && mood !== lastMood) setText($("announce"), { live: "Live times are back.", old: "Times are getting old.", off: "Offline. Showing the last known times." }[mood]);
+  if (mood) lastMood = mood;
 }
+let lastMood = "", jumpAt = 0;
 
 function render() {
   const now = Date.now();
@@ -508,9 +566,9 @@ function drawNear() {
   items.sort(here ? (a, b) => a.d - b.d : (a, b) => a.s.name.localeCompare(b.s.name));
   items = items.slice(0, q ? 30 : 15);
   setText($("nearSub"), q ? (here ? "Search results, closest first" : "Search results") : here ? "Closest to you" + (here.acc > 150 ? ", location is rough (" + dist(here.acc) + ")" : "") : "Closest to where you are");
-  const msg = { finding: "Finding your location", denied: "Location is off for this app. Allow it in Settings > Privacy > Location Services, or search above.", error: "Couldn't get your location. Tap the arrow to try again, or search above.", none: "This browser can't share its location. Search above." }[locState];
+  const msg = { finding: "Finding your location", denied: "Location is off for this app. Turn it on in Settings > Privacy & Security > Location Services > Safari Websites, or search above.", error: "Couldn't get your location. Tap the arrow to try again, or search above.", none: "This browser can't share its location. Search above." }[locState];
   setText($("nearNote"), q && !items.length ? "No stops match \"" + $("q").value.trim() + "\"." : !q && !here ? msg || "" : "");
-  $("nearList").replaceChildren(...items.map(stopLink));
+  $("nearList").replaceChildren(...items.map(i => stopLink(i, true)));
   // Saved stops sit above the nearest ones; a search shows only its results.
   $("savedBox").hidden = !!q;
   setText($("nearCap"), q ? "Results" : "Nearby");
@@ -519,10 +577,12 @@ function drawNear() {
     $("savedNote").hidden = saved.length > 0;
   }
 }
-function stopLink({ s, d }) {
-  const li = el("li"), a = el("a", "row"), rt = el("span", "rt"), rd = el("span", "rd");
+function stopLink({ s, d }, marks) {
+  const li = el("li"), a = el("a", "row"), rt = el("span", "rt"), rd = el("span", "rd"), name = el("b", "", s.name), sub = el("span", "num", (s.road ? s.road + " · " : "") + s.code);
   a.href = "#stop/" + s.code;
-  rt.append(el("b", "", s.name), el("span", "num", (s.road ? s.road + " · " : "") + s.code));
+  if (marks && s.code === HOME.stop.code) sub.prepend(el("span", "tag", "Your stop"));
+  if (marks && saved.includes(s.code)) name.insertAdjacentHTML("beforeend", '<svg class="mini" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="saved"><path d="M12 3.6l2.6 5.3 5.8.85-4.2 4.1 1 5.8L12 16.9l-5.2 2.75 1-5.8-4.2-4.1 5.8-.85z"/></svg>');
+  rt.append(name, sub);
   if (here && d != null) { rd.append(el("b", "num", dist(d))); if (d < 3000) rd.append(el("small", "num", Math.max(1, Math.round(d / 80)) + " min walk")); }
   a.append(rt, rd); a.insertAdjacentHTML("beforeend", '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>');
   li.append(a); return li;
@@ -552,7 +612,7 @@ function placeStop() {
   pins.forEach(p => p.remove()); pins = [];
   const st = ctx.stop;
   if (hasPos(st)) stopPin.setLatLng([st.lat, st.lng]);
-  stopPin.setIcon(L.divIcon({ className: "", html: '<div class="pin stop">' + (ctx.home ? "Your stop" : "This stop") + "</div>", iconSize: [90, 28], iconAnchor: [45, 14] }));
+  stopPin.setIcon(L.divIcon({ className: "", html: '<div class="pin stop">' + (ctx.home ? "Your stop" : "This stop") + "</div>", iconSize: [90, 34], iconAnchor: [45, 34] }));
 }
 
 async function getFeed(code, signal) {
@@ -563,7 +623,10 @@ async function getFeed(code, signal) {
   return d;
 }
 
-const spin = on => ["refresh", "sRefresh"].forEach(id => $(id).classList.toggle("spin", on));
+// The refresh icon spins only when you ask for a refresh, not on every automatic one.
+let asked = false;
+const spin = on => { $("refresh").classList.toggle("spin", on); ["status", "sStatus"].forEach(id => $(id).classList.toggle("busy", on)); };
+function refreshNow() { asked = true; spin(true); poll(); }
 
 // One request at a time, with 8 s for all of it (body included), so a reply that stalls halfway can't stop the polling.
 // A reply for a stop that is no longer on screen is dropped, and the stop on screen is asked for at once.
@@ -572,7 +635,7 @@ async function poll() {
   clearTimeout(timer);
   if (!want) return;
   if (busy) { if (want !== inflight) again = true; return; }
-  busy = true; inflight = want; spin(true);
+  busy = true; inflight = want;
   const ctl = new AbortController();
   let cut = 0;
   try {
@@ -580,11 +643,16 @@ async function poll() {
     req.catch(() => {});
     const limit = new Promise((_, no) => { cut = setTimeout(() => { ctl.abort(); no(new Error("Timed out")); }, 8000); });
     const d = await Promise.race([req, limit]);
-    if (want === feedCode) { services = d.services.filter(Boolean); pick(); fetchedAt = Date.now(); failing = false; }
+    if (want === feedCode) {
+      const before = buses[0] && buses[0].at;
+      services = d.services.filter(Boolean); pick(); fetchedAt = Date.now(); failing = false;
+      const moved = before && buses[0] ? Math.abs(buses[0].at - before) : 0;
+      if (moved >= 30000 && moved < 240000) jumpAt = Date.now();   // the estimate moved by 30 s or more: highlight the time briefly (a bigger change is a different bus)
+    }
   } catch (e) {
     if (want === feedCode) failing = true;
   } finally {
-    clearTimeout(cut); busy = false; inflight = null; spin(false);
+    clearTimeout(cut); busy = false; inflight = null; if (asked) { asked = false; spin(false); }
   }
   if (again || want !== feedCode) { again = false; return poll(); }
   try { header(); render(); drawMap(); } finally {
@@ -594,9 +662,19 @@ async function poll() {
 }
 
 // Views follow the address: "" is bus 10, "#near" the nearby list, "#stop/82071" a stop, "#stop/82071/10" a bus at a stop.
-function go() {
+function parseRoute() {
   const h = decodeURIComponent(location.hash.replace(/^#\/?/, "")), m = h.match(/^stop\/(\d{5})(?:\/([0-9A-Za-z]{1,5}))?$/);
-  route = h === "near" ? { view: "near" } : m ? { view: m[2] ? "bus" : "stop", code: m[1], bus: m[2] } : { view: "home" };
+  return h === "near" ? { view: "near" } : m ? { view: m[2] ? "bus" : "stop", code: m[1], bus: m[2] } : { view: "home" };
+}
+// trail: the screens visited in this session, so Back can step back instead of piling up history. memo: scroll position per screen.
+const trail = [], memo = {}, sc = $("scroller");
+let onScreen = "#", keep = false;
+function go() {
+  const hash = location.hash || "#", popped = trail.length > 1 && trail[trail.length - 2] === hash;
+  memo[onScreen] = sc.scrollTop;
+  if (popped) trail.pop(); else if (trail[trail.length - 1] !== hash) trail.push(hash);
+  onScreen = hash;
+  route = parseRoute();
   const ring = route.view === "home" || route.view === "bus";
   $("viewHome").hidden = !ring; $("viewNear").hidden = route.view !== "near"; $("viewStop").hidden = route.view !== "stop";
   const nearTab = route.view !== "home";
@@ -612,11 +690,29 @@ function go() {
     if (map) { map.invalidateSize(); if (!fitted) fit(); }
     header();
   }
-  if (route.view === "near") { if (!here || Date.now() - hereAt > 60000) locate(); else drawNear(); }
+  // Location is asked for the first time Nearby opens; after that the list keeps its place until the arrow is tapped.
+  if (route.view === "near") { if (locState === "idle") locate(); else drawNear(); }
   drawStar();
-  scrollTo(0, 0);
   render(); drawMap();
+  sc.scrollTop = (popped || keep) && memo[hash] != null ? memo[hash] : 0;   // back or a tab switch returns to the same place; a new screen starts at the top
+  keep = false;
+  sc.classList.toggle("scrolled", sc.scrollTop > 4);
   poll();
+}
+const depth = r => ({ home: 0, near: 1, stop: 2, bus: 3 })[r.view];
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+function navigate() {
+  const next = parseRoute(), cur = route;
+  if (!document.startViewTransition || calm.matches) return go();
+  const kind = (cur.view === "home") !== (next.view === "home") ? "fade" : depth(next) > depth(cur) ? "push" : depth(next) < depth(cur) ? "pop" : "fade";
+  document.documentElement.dataset.nav = kind;
+  const t = document.startViewTransition(go);
+  t.finished.finally(() => { delete document.documentElement.dataset.nav; });
+}
+function goBack(e) {
+  const target = e.currentTarget.getAttribute("href");
+  e.preventDefault();
+  if (trail.length > 1 && trail[trail.length - 2] === target) history.back(); else location.replace(target);
 }
 
 async function keepAwake(on) {
@@ -639,7 +735,8 @@ function initMap() {
   map = L.map("map", { zoomControl: false, attributionControl: true, minZoom: 11, maxZoom: 19, maxBounds: SG, maxBoundsViscosity: 1 }).setView([HOME.stop.lat, HOME.stop.lng], 16);
   // OneMap (Singapore Land Authority) needs no key. CARTO's free tiles now answer "API key required", which left the map blank.
   L.tileLayer("https://www.onemap.gov.sg/maps/tiles/Night/{z}/{x}/{y}.png", { minZoom: 11, maxZoom: 19, bounds: SG, attribution: '<img src="https://www.onemap.gov.sg/web-assets/images/logo/om_logo.png" alt="" style="height:14px;width:14px;vertical-align:-2px">&nbsp;<a href="https://www.onemap.gov.sg/" target="_blank" rel="noopener noreferrer">OneMap</a>&nbsp;&copy;&nbsp;contributors&nbsp;&#124;&nbsp;<a href="https://www.sla.gov.sg/" target="_blank" rel="noopener noreferrer">Singapore Land Authority</a>' }).addTo(map);
-  stopPin = L.marker([HOME.stop.lat, HOME.stop.lng], { keyboard: false, zIndexOffset: 200, icon: L.divIcon({ className: "", html: '<div class="pin stop">Your stop</div>', iconSize: [90, 28], iconAnchor: [45, 14] }) }).addTo(map);
+  map.attributionControl.setPrefix(false);
+  stopPin = L.marker([HOME.stop.lat, HOME.stop.lng], { keyboard: false, zIndexOffset: 200, icon: L.divIcon({ className: "", html: '<div class="pin stop">Your stop</div>', iconSize: [90, 34], iconAnchor: [45, 34] }) }).addTo(map);
   placeStop(); fit();
   drawMap();
 }
@@ -659,15 +756,21 @@ if ("wakeLock" in navigator) {
   $("wake").addEventListener("change", e => { try { localStorage.setItem("bus10.wake", e.target.checked ? "1" : "0"); } catch (x) {} keepAwake(e.target.checked); });
 }
 
-$("refresh").addEventListener("click", poll);
-$("sRefresh").addEventListener("click", poll);
+$("refresh").addEventListener("click", refreshNow);
+$("status").addEventListener("click", refreshNow);
+$("sStatus").addEventListener("click", refreshNow);
+document.querySelectorAll(".back").forEach(a => a.addEventListener("click", goBack));
+sc.addEventListener("scroll", () => sc.classList.toggle("scrolled", sc.scrollTop > 4), { passive: true });
 $("recenter").addEventListener("click", fit);
 $("locate").addEventListener("click", locate);
 $("q").addEventListener("input", drawNear);
-$("star").addEventListener("click", toggleSaved);
+$("star").addEventListener("click", () => { toggleSaved(); const b = $("star"); b.classList.remove("pop"); void b.offsetWidth; if (b.getAttribute("aria-pressed") === "true") b.classList.add("pop"); });
 // The Nearby tab returns to the stop or bus you last had open there; tapping it again goes back to the list.
-$("tabNear").addEventListener("click", e => { if (route.view === "home" && lastNear !== "#near") { e.preventDefault(); location.hash = lastNear; } });
-addEventListener("hashchange", go);
+// Tapping the tab you're already on scrolls back to the top, as in iPhone apps (the status bar tap can't reach a scrolling panel).
+const toTop = e => { e.preventDefault(); sc.scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" }); };
+$("tabNear").addEventListener("click", e => { if (route.view === "near") return toTop(e); keep = route.view === "home"; if (route.view === "home" && lastNear !== "#near") { e.preventDefault(); location.hash = lastNear; } });
+$("tabHome").addEventListener("click", e => { if (route.view === "home" && ctx.home) return toTop(e); keep = true; });
+addEventListener("hashchange", navigate);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { clearTimeout(timer); return; }
   poll();

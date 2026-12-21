@@ -13,12 +13,12 @@ Scope: the whole app, one screen (index.html). Mode: operate. Audience and job: 
 
 THESIS: A calm night dashboard in the style of the Oura ring app, chosen by the owner in Dec 2026 to replace "Katong tiles". The answer is a number inside a ring, nothing shouts.
 
-OWN-WORLD: Near-black #0A0C10 with a soft blue glow at the top, cards #11141B-#161A23 with hairline borders and 22 px corners. Light-weight large tabular numerals. Bus 1 blue #8EA6FF, bus 2 mint #5FD3B3, bus 3 pink #F29DB8, used for the ring, approach dots, card badges and map pins. Status green #5FD38F, amber #E9B75F, red #F27A7D. Map: OneMap "Night" tiles. No tile motif.
+OWN-WORLD: Near-black #0A0C10 with a soft blue glow at the top, cards #11141B-#161A23 with hairline borders and 22 px corners. Large rounded tabular numerals (SF Pro Rounded, weight 500, readable outdoors). Bus 1 blue #8EA6FF, bus 2 mint #5FD3B3, bus 3 pink #F29DB8, used for the ring, approach dots, card badges and map pins. Status green #5FD38F, amber #E9B75F, red #F27A7D. Map: OneMap "Night" tiles. No tile motif.
 
 STORY: The visitor opens it, reads the countdown inside the ring, sees how close the ring is to closing, sees buses 1 to 3 as glowing dots on the "On the way" line, how full each is, and checks the map if a bus looks stuck. They see at once whether the data is live, old (grey) or offline (red).
 
-FIRST VIEWPORT: Header with the "10" plate, stop name, direction and refresh. Centred status pill. The ring (about 78vw, max 300 px) with "Next bus in" and the countdown; chips for load, deck and tracking below it; then the arrival time and distance.
+FIRST VIEWPORT: Header with the "10" plate, stop name, direction and refresh. Centred status pill. The ring (about 72vw, max 272 px) with "Next bus in" and the countdown; chips for load, deck and tracking below it; then the arrival time and distance.
 
-OTHER VIEWS (Dec 2026): a bottom tab bar (Bus 10, Nearby) in frosted near-black. Nearby is a search field and a list of stop cards (name, road and code, distance and walk time). A stop is a list of service cards: the number in the same plate style as the header, "To <terminus>", the next time large and light with "min", later times small, load pips in green/amber/red. Tapping a service opens the ring view for it, with a back chevron.
+OTHER VIEWS (Dec 2026): a bottom tab bar (Bus 10, Nearby) in frosted near-black. Nearby is a search field and a list of stop cards (name, road and code, distance and walk time). A stop is a list of service cards: the number in the same plate style as the header, "To <terminus>", the next time large in rounded numerals with "min", later times small, load pips in green/amber/red. Tapping a service opens the ring view for it, with a back chevron. Headers stick to the top with a blurred backing once scrolled; no visible scroll bar. Screens slide in and out (View Transitions), and fade between tabs.
 
 SIGNATURE: The ring closes as bus 1 comes within 30 minutes, with a bright dot for the bus at the end of the arc. Full ring that breathes means "Now".

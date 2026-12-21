@@ -50,8 +50,18 @@ const browser = await launch();
 const results = [];
 let failures = 0;
 const check = (name, ok, got) => { results.push((ok ? "PASS " : "FAIL ") + name + (ok ? "" : "  got: " + JSON.stringify(got))); if (!ok) failures++; };
+const wait = ms => new Promise(r => setTimeout(r, ms));
 const secs = t => { const p = t.split(":").map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]; };
 
+// The app scrolls inside its own panel (so the scroll bar can be hidden), so a full-length picture means a taller window.
+async function snap(page, path) {
+  const h = await page.evaluate(() => Math.max(innerHeight, document.getElementById("scroller").scrollHeight));
+  await page.setViewport({ width: 390, height: h, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await new Promise(r => setTimeout(r, 300));
+  await page.screenshot({ path });
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await new Promise(r => setTimeout(r, 200));
+}
 async function run(kind, { status = 200, shot = true, extra, hash = "", geo, deny = false, slowHome = false } = {}) {
   const page = await browser.newPage();
   if (geo) { await browser.defaultBrowserContext().overridePermissions("http://127.0.0.1:8765", ["geolocation"]); await page.setGeolocation(geo); }
@@ -78,9 +88,9 @@ async function run(kind, { status = 200, shot = true, extra, hash = "", geo, den
   });
   await page.goto(APP + hash, { waitUntil: "load" });
   await new Promise(r => setTimeout(r, 1500));
-  const read = () => page.evaluate(() => Object.fromEntries(["heroLbl", "heroTime", "heroSub", "heroChips", "t2", "m2", "t3", "m3", "fresh", "mapnote", "ticks"].map(id => [id, document.getElementById(id).textContent.trim()]).concat([["dot", document.getElementById("dot").className], ["marks", [...document.querySelectorAll(".mark:not([hidden])")].map(t => t.textContent)], ["markX", [...document.querySelectorAll(".mark:not([hidden])")].map(t => t.getBoundingClientRect().left)], ["ring", document.getElementById("ring").className], ["bigFont", getComputedStyle(document.getElementById("heroTime")).fontSize], ["pins", document.querySelectorAll(".leaflet-marker-icon").length], ["tiles", [...document.querySelectorAll(".leaflet-tile-loaded")].map(t => t.src)], ["scrollW", document.documentElement.scrollWidth]])));
+  const read = () => page.evaluate(() => Object.fromEntries(["heroLbl", "heroTime", "heroSub", "heroChips", "t2", "m2", "t3", "m3", "fresh", "mapnote", "ticks"].map(id => [id, document.getElementById(id).textContent.trim()]).concat([["dot", document.getElementById("dot").className], ["marks", [...document.querySelectorAll(".mark:not([hidden])")].map(t => t.textContent)], ["markX", [...document.querySelectorAll(".mark:not([hidden])")].map(t => t.getBoundingClientRect().left)], ["ring", document.getElementById("ring").className], ["bigFont", getComputedStyle(document.getElementById("heroTime")).fontSize], ["pins", document.querySelectorAll(".leaflet-marker-icon").length], ["tiles", [...document.querySelectorAll(".leaflet-tile-loaded")].map(t => t.src)], ["scrollW", (() => { const sc = document.getElementById("scroller"); return Math.max(document.documentElement.scrollWidth, innerWidth + sc.scrollWidth - sc.clientWidth); })()]])));
   const a = await read();
-  if (shot) await page.screenshot({ path: `${OUT}/${kind}${status === 200 ? "" : "-" + status}${hash ? "-" + hash.replace(/\W+/g, "-") : ""}.png`, fullPage: true });
+  if (shot) await snap(page, `${OUT}/${kind}${status === 200 ? "" : "-" + status}${hash ? "-" + hash.replace(/\W+/g, "-") : ""}.png`);
   const res = { a, errors, feedCalls, page };
   if (extra) await extra(res, read);
   await page.close();
@@ -94,6 +104,17 @@ async function run(kind, { status = 200, shot = true, extra, hash = "", geo, den
     await new Promise(r => setTimeout(r, 3100));
     const t1 = secs((await read()).heroTime);
     check("normal: countdown ticks down by about 3 s", t0 - t1 >= 2 && t0 - t1 <= 4, [t0, t1]);
+    const bar = await page.evaluate(() => { const sc = document.getElementById("scroller"), v = document.getElementById("viewHome").getBoundingClientRect(); return { page: document.scrollingElement.scrollHeight <= innerHeight, off: sc.getBoundingClientRect().right - innerWidth, none: getComputedStyle(sc).scrollbarWidth, fits: v.right <= innerWidth + 0.5 && v.left >= -0.5, long: sc.scrollHeight > sc.clientHeight }; });
+    check("scroll bar: hidden - the page scrolls inside a panel whose bar sits off screen", bar.page && bar.off >= 20 && bar.none === "none" && bar.fits && bar.long, bar);
+    await page.evaluate(() => { document.getElementById("scroller").scrollTop = 500; }); await wait(200);
+    const top = await page.evaluate(() => ({ y: document.querySelector("#viewHome .top").getBoundingClientRect().top, cls: document.getElementById("scroller").className }));
+    check("header: stays at the top when scrolled, with a blurred backing", Math.abs(top.y) < 1 && /scrolled/.test(top.cls), top);
+    await page.click("#tabHome"); await wait(900);
+    check("tapping the open tab scrolls back to the top", (await page.evaluate(() => document.getElementById("scroller").scrollTop)) === 0, await page.evaluate(() => document.getElementById("scroller").scrollTop));
+    const sr = await page.evaluate(() => document.getElementById("heroSr").textContent);
+    check("VoiceOver: the countdown is read as words, not a clock time", /^Bus 10 in 4 minutes \d+ seconds, at about \d/.test(sr), sr);
+    const pip = await page.evaluate(() => document.querySelector("#heroChips .pips").className);
+    check("crowding bars are coloured by how full the bus is", /SEA/.test(pip), pip);
   } });
   check("normal: no script errors", errors.length === 0, errors);
   check("normal: label", a.heroLbl === "Next bus in", a.heroLbl);
@@ -131,6 +152,12 @@ async function run(kind, { status = 200, shot = true, extra, hash = "", geo, den
   check("none: cards dashed", a.t2 === "-" && a.t3 === "-", [a.t2, a.t3]);
   check("none: no markers, empty ring", a.marks.length === 0 && a.ring.includes("empty"), [a.marks, a.ring]);
 }
+{
+  await run("none", { shot: false, extra: async ({ page }) => {
+    const hid = await page.evaluate(() => [".cards", ".approach"].map(q => getComputedStyle(document.querySelector("#viewHome " + q)).display));
+    check("none: empty cards and line are hidden, the ring says it once", hid.join() === "none,none", hid);
+  } });
+}
 // 5. Empty list
 {
   const { a } = await run("empty", { shot: false });
@@ -149,16 +176,15 @@ async function run(kind, { status = 200, shot = true, extra, hash = "", geo, den
 const readNear = page => page.evaluate(() => ({
   rows: [...document.querySelectorAll("#nearList a")].map(a => ({ href: a.getAttribute("href"), name: a.querySelector(".rt b").textContent, d: (a.querySelector(".rd b") || {}).textContent || "" })),
   note: document.getElementById("nearNote").textContent, sub: document.getElementById("nearSub").textContent,
-  tab: document.getElementById("tabNear").getAttribute("aria-current"), shown: !document.getElementById("viewNear").hidden, scrollW: document.documentElement.scrollWidth,
+  tab: document.getElementById("tabNear").getAttribute("aria-current"), shown: !document.getElementById("viewNear").hidden, scrollW: (() => { const sc = document.getElementById("scroller"); return Math.max(document.documentElement.scrollWidth, innerWidth + sc.scrollWidth - sc.clientWidth); })(),
 }));
 const readStop = page => page.evaluate(() => ({
   name: document.getElementById("sName").textContent, fresh: document.getElementById("sFresh").textContent,
   rows: [...document.querySelectorAll("#svcList a")].map(a => ({ no: a.querySelector(".badge").textContent, dest: a.querySelector(".rt b").textContent, next: a.querySelector(".next").textContent, later: a.querySelector(".later").textContent, href: a.getAttribute("href") })),
-  scrollW: document.documentElement.scrollWidth,
+  scrollW: (() => { const sc = document.getElementById("scroller"); return Math.max(document.documentElement.scrollWidth, innerWidth + sc.scrollWidth - sc.clientWidth); })(),
 }));
 const readHead = page => page.evaluate(() => ({ hash: location.hash, plate: document.getElementById("plate").textContent, name: document.getElementById("tName").textContent, sub: document.getElementById("tSub").textContent, back: document.getElementById("back").hidden ? null : document.getElementById("back").getAttribute("href"), tab: document.getElementById("tabHome").getAttribute("aria-current") }));
 const meters = t => t.endsWith(" km") ? parseFloat(t) * 1000 : parseFloat(t);
-const wait = ms => new Promise(r => setTimeout(r, ms));
 
 // 7. Nearby, standing at the home stop
 {
@@ -168,6 +194,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     check("nearby: 15 stops, closest first", n.rows.length === 15 && n.rows.every((r, i) => i === 0 || meters(r.d) >= meters(n.rows[i - 1].d)), n.rows.map(r => r.d));
     check("nearby: Nearby tab is marked as open", n.tab === "page" && n.shown, [n.tab, n.shown]);
     check("nearby: no sideways scroll at 390 px", n.scrollW <= 390, n.scrollW);
+    check("nearby: the Bus 10 stop is marked Your stop", (await page.evaluate(() => (document.querySelector('#nearList a[href="#stop/82071"] .tag') || {}).textContent)) === "Your stop");
+    await page.evaluate(() => { window.asks = 0; const g = navigator.geolocation, f = g.getCurrentPosition.bind(g); g.getCurrentPosition = (...a) => { window.asks++; return f(...a); }; location.hash = "#stop/" + 82079; });
+    await wait(500); await page.evaluate(() => { location.hash = "#near"; }); await wait(500);
+    check("nearby: location is not asked again on every visit", (await page.evaluate(() => window.asks)) === 0 && (await readNear(page)).rows.length === 15, await page.evaluate(() => window.asks));
     await page.type("#q", "dunman");
     const s = await readNear(page);
     check("nearby: search narrows to matching stops", s.rows.length > 0 && s.rows.length < 15 && s.rows.some(r => r.name === "Questa @ Dunman"), s.rows.slice(0, 3));
@@ -202,6 +232,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     await wait(800);
     const pins = await page.evaluate(() => [...document.querySelectorAll(".leaflet-marker-icon")].map(e => e.textContent));
     check("bus at a stop: map shows this stop and the two tracked buses", pins.join(",") === "This stop,1,2", pins);
+    const len = await page.evaluate(() => history.length);
+    await page.click("#back"); await wait(600);
+    const bk = await page.evaluate(() => [location.hash, history.length, !document.getElementById("viewStop").hidden, document.querySelectorAll("#svcList a").length]);
+    check("back: returns to the stop without piling up history", bk[0] === "#stop/" + NEXT && bk[1] === len && bk[2] && bk[3] === 4, [len, bk]);
+    await page.click('#svcList a[href$="/31"]'); await wait(600);
     await page.click("#tabHome");
     await wait(300);
     const early = await page.evaluate(() => [document.getElementById("plate").textContent, document.getElementById("heroTime").textContent, document.getElementById("fresh").textContent]);
@@ -231,9 +266,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     check("saved: a new stop isn't starred", (await star())[0] === "false", await star());
     await page.click("#star");
     check("saved: tapping the star saves the stop", (await star()).join("|") === "true|Remove from saved stops" && (await page.evaluate(() => localStorage.getItem("bus10.saved"))) === '["' + NEXT + '"]', [await star(), await page.evaluate(() => localStorage.getItem("bus10.saved"))]);
-    await page.evaluate(() => { location.hash = "#stop/82071"; }); await wait(300);
+    await page.evaluate(() => { location.hash = "#stop/82071"; }); await wait(500);
     await page.click("#star");
-    await page.evaluate(() => { location.hash = "#near"; }); await wait(400);
+    await page.evaluate(() => { location.hash = "#near"; }); await wait(500);
     let v = await savedRows();
     check("saved: both stops listed under Saved, in the order saved", v.rows.join(",") === "#stop/" + NEXT + ",#stop/82071" && !v.hint && v.box, v);
     await page.reload({ waitUntil: "load" }); await wait(1200);
@@ -241,11 +276,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     check("saved: still there after the app is reopened", v.rows.join(",") === "#stop/" + NEXT + ",#stop/82071", v);
     await page.type("#q", "dunman");
     check("saved: a search shows only its results", !(await savedRows()).box, await savedRows());
-    await page.evaluate(() => { document.getElementById("q").value = ""; location.hash = "#stop/" + 82079; }); await wait(300);
+    await page.evaluate(() => { document.getElementById("q").value = ""; location.hash = "#stop/" + 82079; }); await wait(500);   // let the slide-in finish: taps during it are ignored, as in iPhone apps
     await page.click("#star");
-    await page.evaluate(() => { location.hash = "#stop/82071"; }); await wait(300);
+    await page.evaluate(() => { location.hash = "#stop/82071"; }); await wait(500);
     await page.click("#star");
-    await page.evaluate(() => { location.hash = "#near"; }); await wait(400);
+    await page.evaluate(() => { location.hash = "#near"; }); await wait(500);
     v = await savedRows();
     check("saved: tapping the star again removes it; the hint comes back", v.rows.length === 0 && v.hint && (await page.evaluate(() => localStorage.getItem("bus10.saved"))) === "[]", v);
     await page.evaluate(() => localStorage.clear());
