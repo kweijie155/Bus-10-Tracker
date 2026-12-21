@@ -52,6 +52,7 @@ The owner is new to app development. Explain changes in plain words, keep replie
 - Stops away: from the bus's GPS, the nearest point on the route's stop line (a segment between stops, not a single stop, because the shapes are simplified and stops can be 700 m from the closest shape point), only behind your stop and within 500 m of the road. Shown as "5 stops away" under the ring and on the cards; without it the cards say "Live GPS" or "Scheduled". The map draws the road from the farthest tracked bus (of the first 3) to your stop, grey with old data.
 - A stop page lists the buses with no live times under "Other buses here": "Not running · first bus at 5:41 AM" or "No live times right now".
 - Offline: every good reply is kept in localStorage `bus10.last` (10 stops at most). When a poll fails and there's no data, a reply under 10 min old is shown greyed under "Last known" with "Offline, last update 6 s ago". Never shown as live.
+- Home Screen app gap (Dec 2026): on the owner's iPhone the Home Screen app laid the page out shorter than the screen, leaving about 60 pt of empty space under the tabs. `fitScreen()` measures the shortfall (screen height minus `innerHeight`, only in the Home Screen app, only under 120 px) into `--gap` and stretches `.app` and `.tabs` down by it. The bottom padding of the tabs also never takes more than 34 px of safe area.
 - Crowding bars are coloured by load everywhere (green seats, amber standing, red crowded). With the phone sideways the ring is sized by the screen height so the countdown stays above the tabs. The refresh icon spins only on a manual refresh (at least 0.6 s, so a tap visibly does something); tapping a status pill refreshes too. VoiceOver reads the countdown as words (`#heroSr`) and status changes are announced once (`#announce`).
 
 ## Design
@@ -61,7 +62,7 @@ Direction "Night ring" (Dec 2026, replaced "Katong tiles" at the owner's request
 ## Testing
 
 ```
-cd tests && npm install && npm test     # 82 checks, prints ALL PASSED
+cd tests && npm install && npm test     # 84 checks, prints ALL PASSED
 npm run capture                         # screenshots of every state into .impeccable/review/
 ```
 

@@ -134,6 +134,14 @@ async function run(kind, { status = 200, shot = true, extra, hash = "", geo, den
     const side = await page.evaluate(() => [document.getElementById("heroTime").getBoundingClientRect().bottom, document.querySelector(".tabs").getBoundingClientRect().top]);
     check("phone sideways: the countdown stays in view above the tabs", side[0] < side[1], side);
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await wait(300);
+    // Home Screen app on iPhone laid out 62 px shorter than the screen: the tabs must still sit on the real bottom
+    await page.evaluate(() => { Object.defineProperty(navigator, "standalone", { get: () => true, configurable: true }); Object.defineProperty(screen, "height", { get: () => 844, configurable: true }); Object.defineProperty(screen, "width", { get: () => 390, configurable: true }); });
+    await page.setViewport({ width: 390, height: 782, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await wait(300);
+    const gapFix = await page.evaluate(() => [document.querySelector(".tabs").getBoundingClientRect().bottom, document.querySelector(".app").getBoundingClientRect().bottom]);
+    check("Home Screen app: no empty space under the tabs when the page is laid out short", gapFix[0] === 844 && gapFix[1] === 844, gapFix);
+    await page.evaluate(() => { Object.defineProperty(navigator, "standalone", { get: () => false, configurable: true }); });
+    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await wait(300);
+    check("in the browser the tabs stay at the bottom as before", await page.evaluate(() => document.querySelector(".tabs").getBoundingClientRect().bottom) === 844, null);
   } });
   check("normal: no script errors", errors.length === 0, errors);
   check("normal: label", a.heroLbl === "Next bus in", a.heroLbl);
