@@ -19,4 +19,6 @@ STORY: The visitor opens it, reads the countdown inside the ring, sees how close
 
 FIRST VIEWPORT: Header with the "10" plate, stop name, direction and refresh. Centred status pill. The ring (about 78vw, max 300 px) with "Next bus in" and the countdown; chips for load, deck and tracking below it; then the arrival time and distance.
 
+OTHER VIEWS (Dec 2026): a bottom tab bar (Bus 10, Nearby) in frosted near-black. Nearby is a search field and a list of stop cards (name, road and code, distance and walk time). A stop is a list of service cards: the number in the same plate style as the header, "To <terminus>", the next time large and light with "min", later times small, load pips in green/amber/red. Tapping a service opens the ring view for it, with a back chevron.
+
 SIGNATURE: The ring closes as bus 1 comes within 30 minutes, with a bright dot for the bus at the end of the arc. Full ring that breathes means "Now".

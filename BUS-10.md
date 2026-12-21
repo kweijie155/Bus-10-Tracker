@@ -1,22 +1,31 @@
 # Bus 10 Tracker
 
-A one-screen web app with live arrival times for bus 10 at Opp Tg Katong Girls' Sch (stop 82071, towards Kent Ridge). The owner adds it to their iPhone Home Screen and uses it on the way to work. Hosted on GitHub Pages from `main`, root folder: pushing to `main` is a release, live at https://kweijie155.github.io/Bus-10-Tracker/ about a minute later.
+A web app with live arrival times for bus 10 at Opp Tg Katong Girls' Sch (stop 82071, towards Kent Ridge), plus a Nearby tab for any stop and any bus (Dec 2026, modelled on the SG Buses app). The owner adds it to their iPhone Home Screen and uses it on the way to work. Hosted on GitHub Pages from `main`, root folder: pushing to `main` is a release, live at https://kweijie155.github.io/Bus-10-Tracker/ about a minute later.
 
 The owner is new to app development. Explain changes in plain words, keep replies short, use a plain hyphen "-" and never an en dash.
 
 ## Files
 
 - `index.html` - the whole app: HTML, CSS and JS in one file, no build step. Leaflet loads from cdnjs after the first poll. Map tiles: OneMap "Night" (Singapore Land Authority, no key).
-- `manifest.webmanifest`, `icon-180.png`, `icon-512.png` - Home Screen app setup.
+- `stops.json` - all Singapore bus stops, a copy of `https://data.busrouter.sg/v1/stops.min.json` (`{code: [lng, lat, name, road]}`, about 5,200 stops, 80 KB gzipped). Loaded only when the Nearby tab or a stop link is opened. Refresh it now and then by downloading that file over this one.
+- `manifest.webmanifest`, `icon-180.png`, `icon-512.png` - Home Screen app setup (dark ring icon, Dec 2026).
 - `PRODUCT.md` - who it's for and what must stay (read before design changes).
 - `.impeccable/surfaces/index-html.md` - the chosen design direction ("Night ring") for the Impeccable skill.
 - `tests/` - headless Chrome tests with a mocked feed. Not part of the site.
 
 ## Data
 
-- Feed: `https://arrivelah2.busrouter.sg/?id=82071` (keyless proxy of LTA DataMall Bus Arrival, CORS open, cached 15 s). Reply: `{services:[{no, operator, next, subsequent, next2, next3}]}`; each bus has `time` (ISO +08:00), `load` SEA/SDA/LSD, `type` SD/DD/BD, `feature` WAB, `monitored` 1/0, `lat`, `lng`.
+- Feed: `https://arrivelah2.busrouter.sg/?id=<stop code>` (keyless proxy of LTA DataMall Bus Arrival, CORS open, cached 15 s). Reply: `{services:[{no, operator, next, subsequent, next2, next3}]}`; each bus has `time` (ISO +08:00), `load` SEA/SDA/LSD, `type` SD/DD/BD, `feature` WAB, `monitored` 1/0, `lat`, `lng`.
 - Stop 82071 is at 1.30726, 103.89545. Never add an LTA AccountKey or any secret: the repo and site are public.
 - Map tiles: `https://www.onemap.gov.sg/maps/tiles/Night/{z}/{x}/{y}.png` (zoom 11-19, Singapore only, keyless, attribution with the OneMap logo required). CARTO basemaps were dropped in Dec 2026: they now return an "API key required" picture with HTTP 200, which left the map blank while the tests still passed.
+
+## Views and addresses
+
+- `#` (or none): the Bus 10 tab, bus 10 at 82071. The ring view.
+- `#near`: Nearby tab. The 15 closest stops by GPS (straight-line distance, walk time at 80 m a minute), or search by stop number, name or road. No bus feed calls on this view.
+- `#stop/82079`: every bus with live times at that stop, by service number, minutes to the next three buses, load colours. Rows update in place so a tap is never lost.
+- `#stop/82079/31`: the ring view for bus 31 at that stop, with a back link. The Nearby tab returns to whatever was last open there.
+- The feed is fetched for one stop at a time. Changing stop drops the old data at once ("Getting live times"), so another stop's times never show as live.
 
 ## Behaviour that tests protect
 
@@ -34,7 +43,7 @@ Direction "Night ring" (Dec 2026, replaced "Katong tiles" at the owner's request
 ## Testing
 
 ```
-cd tests && npm install && npm test     # 29 checks, prints ALL PASSED
+cd tests && npm install && npm test     # 50 checks, prints ALL PASSED
 npm run capture                         # screenshots of every state into .impeccable/review/
 ```
 

@@ -16,7 +16,7 @@ Show, in a one-second glance, how long until the next bus 10 reaches this stop, 
 
 ## Positioning
 
-A single-purpose app for one route at one stop. It opens straight to the answer, with no search, no favourites list, and no other services. It refreshes every 15 seconds while open, where a widget cannot.
+It opens straight to the answer for one route at one stop: bus 10 at 82071. Since Dec 2026 a second tab, Nearby, finds the stops closest to the user (or by search) and shows every bus at a chosen stop, with the same ring view for any bus, like the SG Buses app. There is still no favourites list or account. It refreshes every 15 seconds while open, where a widget cannot.
 
 ## Operating Context
 
@@ -38,4 +38,5 @@ Live feed only. No photos or brand assets. Bus 10 is run by Go-Ahead Singapore; 
 
 - The next-bus countdown is the answer; everything else supports it.
 - Never show old data as live.
-- One stop, one route: no navigation, no setup.
+- Bus 10 at the home stop is always the first tab and opens with no setup.
+- Other stops are one tab away, never in the way of the home answer.

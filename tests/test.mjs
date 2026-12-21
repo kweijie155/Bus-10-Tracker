@@ -25,8 +25,17 @@ function tilePng() {
 const TILE = tilePng();
 
 const iso = ms => { const d = new Date(ms + 8 * 3600000); return d.toISOString().slice(0, 19) + "+08:00"; };
-const bus = (inMs, load, type, gps, lat, lng) => ({ time: iso(Date.now() + inMs), duration_ms: inMs, lat, lng, load, feature: "WAB", type, visit_number: 1, origin_code: "75009", destination_code: "16009", monitored: gps ? 1 : 0 });
-const reply = kind => {
+const bus = (inMs, load, type, gps, lat, lng, dest = "16009") => ({ time: iso(Date.now() + inMs), duration_ms: inMs, lat, lng, load, feature: "WAB", type, visit_number: 1, origin_code: "75009", destination_code: dest, monitored: gps ? 1 : 0 });
+// Stop 82079 (across the road) has four services, listed out of order on purpose: the app must sort them by number.
+const NEXT = 82079;
+const other = () => ({ services: [
+  { no: "197", operator: "SBST", next: bus(8 * 60000, "SDA", "DD", true, 1.3020, 103.8890, "28009"), subsequent: null, next2: null, next3: null },
+  { no: "31", operator: "SBST", next: bus(3 * 60000 + 20000, "SEA", "DD", true, 1.3110, 103.9010, "52009"), subsequent: bus(14 * 60000, "SDA", "DD", true, 1.3200, 103.9100, "52009"), next2: bus(14 * 60000, "SDA", "DD", true, 1.3200, 103.9100, "52009"), next3: bus(27 * 60000, "LSD", "SD", false, 0, 0, "52009") },
+  { no: "134", operator: "SBST", next: bus(11 * 60000, "SEA", "SD", true, 1.3000, 103.8800, "80289"), subsequent: null, next2: null, next3: null },
+  { no: "10", operator: "GAS", next: bus(6 * 60000, "SEA", "DD", true, 1.3050, 103.8850, "75009"), subsequent: null, next2: null, next3: null },
+] });
+const reply = (kind, id = "82071") => {
+  if (id !== "82071") return other();
   if (kind === "empty") return { services: [] };
   const others = [{ no: "31", operator: "SBST", next: bus(6 * 60000, "SDA", "DD", true, 1.3032, 103.9035), subsequent: null, next2: null, next3: null }];
   if (kind === "none") return { services: others };
@@ -43,8 +52,10 @@ let failures = 0;
 const check = (name, ok, got) => { results.push((ok ? "PASS " : "FAIL ") + name + (ok ? "" : "  got: " + JSON.stringify(got))); if (!ok) failures++; };
 const secs = t => { const p = t.split(":").map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]; };
 
-async function run(kind, { status = 200, shot = true, extra } = {}) {
+async function run(kind, { status = 200, shot = true, extra, hash = "", geo, deny = false, slowHome = false } = {}) {
   const page = await browser.newPage();
+  if (geo) { await browser.defaultBrowserContext().overridePermissions("http://127.0.0.1:8765", ["geolocation"]); await page.setGeolocation(geo); }
+  if (deny) await page.evaluateOnNewDocument(() => { navigator.geolocation.getCurrentPosition = (ok, no) => setTimeout(() => no({ code: 1, message: "User denied" }), 50); });
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "dark" }]);
   const errors = [];
@@ -55,17 +66,21 @@ async function run(kind, { status = 200, shot = true, extra } = {}) {
   page.on("request", req => {
     const u = req.url();
     if (u.startsWith("http://127.0.0.1:8765/")) return req.continue();
-    if (u.startsWith("https://arrivelah2.busrouter.sg/")) { feedCalls++; return req.respond({ status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: status === 200 ? JSON.stringify(reply(kind)) : "Internal Server Error" }); }
+    if (u.startsWith("https://arrivelah2.busrouter.sg/")) {
+      feedCalls++;
+      const id = new URL(u).searchParams.get("id"), send = () => req.respond({ status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: status === 200 ? JSON.stringify(reply(kind, id)) : "Internal Server Error" }).catch(() => {});
+      return slowHome && id === "82071" ? setTimeout(send, 1500) : send();
+    }
     if (u.includes("leaflet.min.js")) return req.respond({ status: 200, contentType: "application/javascript", body: fs.readFileSync(LEAF + "leaflet.js") });
     if (u.includes("leaflet.min.css")) return req.respond({ status: 200, contentType: "text/css", body: fs.readFileSync(LEAF + "leaflet.css") });
     if (u.startsWith("https://www.onemap.gov.sg/")) return req.respond({ status: 200, contentType: "image/png", body: TILE });
     return req.abort();
   });
-  await page.goto(APP, { waitUntil: "load" });
+  await page.goto(APP + hash, { waitUntil: "load" });
   await new Promise(r => setTimeout(r, 1500));
   const read = () => page.evaluate(() => Object.fromEntries(["heroLbl", "heroTime", "heroSub", "heroChips", "t2", "m2", "t3", "m3", "fresh", "mapnote", "ticks"].map(id => [id, document.getElementById(id).textContent.trim()]).concat([["dot", document.getElementById("dot").className], ["marks", [...document.querySelectorAll(".mark:not([hidden])")].map(t => t.textContent)], ["markX", [...document.querySelectorAll(".mark:not([hidden])")].map(t => t.getBoundingClientRect().left)], ["ring", document.getElementById("ring").className], ["bigFont", getComputedStyle(document.getElementById("heroTime")).fontSize], ["pins", document.querySelectorAll(".leaflet-marker-icon").length], ["tiles", [...document.querySelectorAll(".leaflet-tile-loaded")].map(t => t.src)], ["scrollW", document.documentElement.scrollWidth]])));
   const a = await read();
-  if (shot) await page.screenshot({ path: `${OUT}/${kind}${status === 200 ? "" : "-" + status}.png`, fullPage: true });
+  if (shot) await page.screenshot({ path: `${OUT}/${kind}${status === 200 ? "" : "-" + status}${hash ? "-" + hash.replace(/\W+/g, "-") : ""}.png`, fullPage: true });
   const res = { a, errors, feedCalls, page };
   if (extra) await extra(res, read);
   await page.close();
@@ -128,6 +143,84 @@ async function run(kind, { status = 200, shot = true, extra } = {}) {
   check("down: hero says Offline", a.heroTime === "Offline", a.heroTime);
   check("down: tried the feed", feedCalls >= 1, feedCalls);
   check("down: no script errors (the 500 itself is expected)", errors.filter(e => !/status of 500/.test(e)).length === 0, errors);
+}
+
+// Reads the Nearby list and the stop page.
+const readNear = page => page.evaluate(() => ({
+  rows: [...document.querySelectorAll("#nearList a")].map(a => ({ href: a.getAttribute("href"), name: a.querySelector(".rt b").textContent, d: (a.querySelector(".rd b") || {}).textContent || "" })),
+  note: document.getElementById("nearNote").textContent, sub: document.getElementById("nearSub").textContent,
+  tab: document.getElementById("tabNear").getAttribute("aria-current"), shown: !document.getElementById("viewNear").hidden, scrollW: document.documentElement.scrollWidth,
+}));
+const readStop = page => page.evaluate(() => ({
+  name: document.getElementById("sName").textContent, fresh: document.getElementById("sFresh").textContent,
+  rows: [...document.querySelectorAll("#svcList a")].map(a => ({ no: a.querySelector(".badge").textContent, dest: a.querySelector(".rt b").textContent, next: a.querySelector(".next").textContent, later: a.querySelector(".later").textContent, href: a.getAttribute("href") })),
+  scrollW: document.documentElement.scrollWidth,
+}));
+const readHead = page => page.evaluate(() => ({ hash: location.hash, plate: document.getElementById("plate").textContent, name: document.getElementById("tName").textContent, sub: document.getElementById("tSub").textContent, back: document.getElementById("back").hidden ? null : document.getElementById("back").getAttribute("href"), tab: document.getElementById("tabHome").getAttribute("aria-current") }));
+const meters = t => t.endsWith(" km") ? parseFloat(t) * 1000 : parseFloat(t);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// 7. Nearby, standing at the home stop
+{
+  const { errors, feedCalls } = await run("normal", { hash: "#near", geo: { latitude: 1.30726, longitude: 103.89545, accuracy: 20 }, extra: async ({ page }) => {
+    const n = await readNear(page);
+    check("nearby: the stop you're at comes first, then the one across the road", n.rows[0]?.href === "#stop/82071" && n.rows[1]?.href === "#stop/" + NEXT, n.rows.slice(0, 2));
+    check("nearby: 15 stops, closest first", n.rows.length === 15 && n.rows.every((r, i) => i === 0 || meters(r.d) >= meters(n.rows[i - 1].d)), n.rows.map(r => r.d));
+    check("nearby: Nearby tab is marked as open", n.tab === "page" && n.shown, [n.tab, n.shown]);
+    check("nearby: no sideways scroll at 390 px", n.scrollW <= 390, n.scrollW);
+    await page.type("#q", "dunman");
+    const s = await readNear(page);
+    check("nearby: search narrows to matching stops", s.rows.length > 0 && s.rows.length < 15 && s.rows.some(r => r.name === "Questa @ Dunman"), s.rows.slice(0, 3));
+  } });
+  check("nearby: no script errors", errors.length === 0, errors);
+  check("nearby: no bus feed calls while only the list is open", feedCalls === 0, feedCalls);
+}
+// 8. Nearby with location turned off
+{
+  await run("normal", { hash: "#near", deny: true, extra: async ({ page }) => {
+    const n = await readNear(page);
+    check("no location: says location is off and offers search", /Location is off/.test(n.note) && n.rows.length === 0, [n.note, n.rows.length]);
+    await page.type("#q", "tg katong girls");
+    const s = await readNear(page);
+    check("no location: search still finds both stops", s.rows.some(r => r.href === "#stop/82071") && s.rows.some(r => r.href === "#stop/" + NEXT), s.rows);
+  } });
+}
+// 9. A stop, then a bus at it, then back to Bus 10
+{
+  const { errors } = await run("normal", { hash: "#stop/" + NEXT, slowHome: true, extra: async ({ page }) => {
+    const s = await readStop(page);
+    check("stop: shows the stop's name and live status", s.name === "Tg Katong Girls' Sch" && s.fresh.startsWith("Live"), [s.name, s.fresh]);
+    check("stop: every bus, in number order", s.rows.map(r => r.no).join(",") === "10,31,134,197", s.rows.map(r => r.no));
+    const r31 = s.rows.find(r => r.no === "31") || {};
+    check("stop: bus 31 says where it goes and when", r31.dest === "To Toa Payoh Int" && /^3\s*min$/.test(r31.next) && /^then 1[34] · 2[67] min$/.test(r31.later), r31);
+    check("stop: no sideways scroll at 390 px", s.scrollW <= 390, s.scrollW);
+    await page.click('#svcList a[href$="/31"]');
+    await wait(400);
+    const h = await readHead(page), t = await page.evaluate(() => document.getElementById("heroTime").textContent);
+    check("bus at a stop: opens the ring view for bus 31 at once", h.hash === "#stop/" + NEXT + "/31" && h.plate === "31" && Math.abs(secs(t) - 200) <= 4, [h, t]);
+    check("bus at a stop: header names the stop and where the bus goes, with a way back", h.name === "Tg Katong Girls' Sch" && h.sub === "To Toa Payoh Int · stop " + NEXT && h.back === "#stop/" + NEXT, h);
+    await wait(800);
+    const pins = await page.evaluate(() => [...document.querySelectorAll(".leaflet-marker-icon")].map(e => e.textContent));
+    check("bus at a stop: map shows this stop and the two tracked buses", pins.join(",") === "This stop,1,2", pins);
+    await page.click("#tabHome");
+    await wait(300);
+    const early = await page.evaluate(() => [document.getElementById("plate").textContent, document.getElementById("heroTime").textContent, document.getElementById("fresh").textContent]);
+    check("back to Bus 10: never shows the other stop's times while loading", early[0] === "10" && early[1] === "-" && early[2] === "Getting live times", early);
+    await wait(2000);
+    const home = await page.evaluate(() => [document.getElementById("heroTime").textContent, document.getElementById("tName").textContent, document.getElementById("back").hidden]);
+    check("back to Bus 10: bus 10 at the home stop again", Math.abs(secs(home[0]) - 252) <= 6 && home[1] === "Opp Tg Katong Girls' Sch" && home[2], home);
+    await page.click("#tabNear");
+    await wait(300);
+    check("Nearby tab: returns to the bus you had open there", (await readHead(page)).hash === "#stop/" + NEXT + "/31", await readHead(page));
+  } });
+  check("stop and bus views: no script errors", errors.length === 0, errors);
+}
+// 10. Opening a link straight to a bus at a stop
+{
+  await run("normal", { hash: "#stop/" + NEXT + "/31", shot: false, extra: async ({ page }) => {
+    const h = await readHead(page);
+    check("link to a bus: opens with the right stop and bus", h.plate === "31" && h.name === "Tg Katong Girls' Sch" && h.tab === null, h);
+  } });
 }
 
 await browser.close();

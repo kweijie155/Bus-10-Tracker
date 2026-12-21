@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bus 10 live</title>
-<meta name="description" content="Live arrival times for bus 10 at Opp Tg Katong Girls' Sch (stop 82071), towards Kent Ridge, refreshed every 15 seconds.">
+<meta name="description" content="Live arrival times for bus 10 at Opp Tg Katong Girls' Sch (stop 82071), towards Kent Ridge, and for any bus stop near you, refreshed every 15 seconds.">
 <meta name="theme-color" content="#0a0c10">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -26,7 +26,7 @@
 }
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg);color:var(--ink)}
-body{margin:0;position:relative;isolation:isolate;font:16px/1.45 system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,Inter,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overflow-x:clip;padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+body{margin:0;position:relative;isolation:isolate;font:16px/1.45 system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,Inter,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 /* A soft glow behind the ring, like a night sky over the stop. */
 body::before{content:"";position:absolute;inset:0 0 auto;height:680px;z-index:-1;pointer-events:none;background:radial-gradient(60% 42% at 50% 36%,#8ea6ff1f,transparent 72%),radial-gradient(120% 50% at 50% 0,#1a2134,transparent 75%)}
 ::selection{background:#8ea6ff40}
@@ -45,7 +45,7 @@ a{color:var(--c1);text-underline-offset:3px}
 
 <style>
 .top{padding-top:env(safe-area-inset-top)}
-.top .wrap{display:flex;align-items:center;gap:12px;padding-top:14px;padding-bottom:4px}
+.top .wrap{display:flex;align-items:center;gap:12px;padding-top:14px;padding-bottom:4px;min-height:62px}
 .plate{flex:none;display:grid;place-items:center;min-width:48px;height:42px;padding:0 10px;border-radius:14px;background:linear-gradient(145deg,#2c3759,#191f33);border:1px solid var(--line-hi);color:#fff;font-weight:700;font-size:21px;line-height:1;letter-spacing:-.01em}
 .where{flex:1}
 .where h1{font-size:17px;line-height:1.25;margin:0;font-weight:600;text-wrap:balance}
@@ -54,7 +54,11 @@ a{color:var(--c1);text-underline-offset:3px}
 .refresh:active{background:#ffffff1a}
 .refresh svg{width:19px;height:19px}
 .refresh.spin svg{animation:spin .8s linear infinite}
+.refresh.busy svg{animation:blink 1s ease-in-out infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+@keyframes blink{50%{opacity:.35}}
+.back{flex:none;display:grid;place-items:center;width:36px;height:44px;margin:0 -6px 0 -10px;color:var(--ink);border-radius:12px}
+.back svg{width:24px;height:24px}
 .status{display:flex;align-items:center;gap:8px;width:fit-content;max-width:100%;margin:16px auto 0;padding:6px 13px;border-radius:99px;background:#ffffff09;border:1px solid var(--line);color:var(--soft);font-size:13px;min-height:32px}
 .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--mute)}
 .dot.ok{background:var(--ok)}
@@ -63,12 +67,16 @@ a{color:var(--c1);text-underline-offset:3px}
 .dot.bad{background:var(--bad)}
 @keyframes pulse{0%{box-shadow:0 0 0 0 #5fd38f66}80%,100%{box-shadow:0 0 0 8px #5fd38f00}}
 </style>
+
+<!-- View 1: the ring view. The Bus 10 tab shows bus 10 at stop 82071; a bus picked on the Nearby tab uses the same view. -->
+<div id="viewHome">
 <header class="top">
   <div class="wrap">
-    <div class="plate num" role="img" aria-label="Bus 10">10</div>
+    <a class="back" id="back" href="#near" aria-label="Back to the stop" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <div class="plate num" id="plate" role="img" aria-label="Bus 10">10</div>
     <div class="where">
-      <h1>Opp Tg Katong Girls' Sch</h1>
-      <p>To Kent Ridge · stop 82071</p>
+      <h1 id="tName">Opp Tg Katong Girls' Sch</h1>
+      <p id="tSub">To Kent Ridge · stop 82071</p>
     </div>
     <button class="refresh" id="refresh" type="button" aria-label="Refresh now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
   </div>
@@ -86,7 +94,6 @@ a{color:var(--c1);text-underline-offset:3px}
 .ring .arc{fill:none;stroke:url(#arcG);stroke-width:9;stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.16,1,.3,1)}
 .ring .halo{fill:var(--c1);opacity:.28}
 .ring .head{fill:#fff}
-.ring .halo,.ring .head{transition:cx .9s cubic-bezier(.16,1,.3,1),cy .9s cubic-bezier(.16,1,.3,1)}
 .ring.empty .arc,.ring.empty .halo,.ring.empty .head{opacity:0}
 .ring.now .arc{animation:breathe 2.4s ease-in-out infinite}
 @keyframes breathe{50%{opacity:.55}}
@@ -172,7 +179,7 @@ a{color:var(--c1);text-underline-offset:3px}
 </div>
 
 <style>
-.mapbox{position:relative;margin:12px 0 0;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);height:clamp(260px,66vw,360px);background:#19282f;-webkit-mask-image:-webkit-radial-gradient(white,black)}
+.mapbox{position:relative;z-index:0;margin:12px 0 0;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);height:clamp(260px,66vw,360px);background:#19282f;-webkit-mask-image:-webkit-radial-gradient(white,black)}
 #map{position:absolute;inset:0;background:#19282f}
 .recenter{position:absolute;right:10px;top:10px;z-index:500;height:40px;padding:0 15px;border-radius:20px;border:1px solid var(--line-hi);background:#11141bd9;color:var(--ink);font-size:14px;font-weight:500;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .mapnote{color:var(--soft);font-size:13.5px;margin-top:8px;min-height:20px}
@@ -197,11 +204,89 @@ footer{margin-top:18px;color:var(--mute);font-size:13px;display:grid;gap:10px}
   <p>Live times from LTA DataMall's Bus Arrival feed (the same data SG Buses uses), via <a href="https://github.com/cheeaun/arrivelah">arrivelah</a>. They refresh every 15 seconds while this is open. Times are LTA's estimates. "Live GPS" means the bus is tracked; "Scheduled" means it hasn't left yet. The ring closes as the next bus gets within 30 minutes.</p>
 </footer>
 </main>
+</div>
+
+<style>
+.search{display:flex;align-items:center;gap:10px;margin-top:14px;padding:0 14px;height:48px;border-radius:16px;background:#ffffff0b;border:1px solid var(--line);color:var(--mute)}
+.search:focus-within{border-color:#8ea6ff80}
+.search svg{flex:none;width:18px;height:18px}
+.search input{flex:1;height:100%;background:none;border:0;color:var(--ink);font:inherit;font-size:16px;outline:none;-webkit-appearance:none;appearance:none}
+.search input::placeholder{color:var(--mute)}
+.search input:focus-visible{outline:none}
+.note{color:var(--soft);font-size:14px;margin-top:14px}
+.note:empty{display:none}
+.list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.row{display:flex;align-items:center;gap:12px;min-height:66px;padding:12px 12px 12px 16px;border-radius:18px;background:linear-gradient(180deg,var(--card-hi),var(--card));border:1px solid var(--line);color:var(--ink);text-decoration:none}
+.row:active{background:var(--card-hi);border-color:var(--line-hi)}
+.rt{flex:1;display:grid;gap:2px}
+.rt b{font-weight:600;font-size:16px;line-height:1.3}
+.rt span{color:var(--soft);font-size:13px}
+.rd{flex:none;display:grid;justify-items:end;gap:3px;text-align:right}
+.rd b{font-size:15px;font-weight:600}
+.rd small{color:var(--mute);font-size:12px}
+.chev{flex:none;width:16px;height:16px;color:var(--mute)}
+.badge{flex:none;display:grid;place-items:center;min-width:56px;height:42px;padding:0 10px;border-radius:14px;background:linear-gradient(145deg,#2c3759,#191f33);border:1px solid var(--line-hi);color:#fff;font-weight:700;font-size:18px;line-height:1}
+.next{font-size:26px;font-weight:300;letter-spacing:-.03em;line-height:1;white-space:nowrap}
+.next small{font-size:13px;color:var(--soft);letter-spacing:0;margin-left:3px;font-weight:400}
+.pips.SEA{color:var(--ok)}.pips.SDA{color:var(--warn)}.pips.LSD{color:var(--bad)}
+.list.old .next,.list.old .later{color:var(--mute)}
+.list.old .pips{color:var(--mute)}
+@media (max-width:360px){.row{gap:10px;padding-left:12px}.badge{min-width:46px;height:38px;font-size:16px;padding:0 8px}.next{font-size:22px}.rt b{font-size:15px}}
+</style>
+
+<!-- View 2: bus stops nearest to you, or found by search. -->
+<div id="viewNear" hidden>
+<header class="top">
+  <div class="wrap">
+    <div class="where">
+      <h1>Nearby stops</h1>
+      <p id="nearSub">Closest to where you are</p>
+    </div>
+    <button class="refresh" id="locate" type="button" aria-label="Find my location again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 3.5 3.5 10.6l7.2 2.7 2.7 7.2z"/></svg></button>
+  </div>
+</header>
+<main class="wrap">
+  <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search stop name, road or number" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search bus stops"></label>
+  <p class="note" id="nearNote"></p>
+  <ul class="list" id="nearList"></ul>
+</main>
+</div>
+
+<!-- View 3: every bus at one stop. Tap a bus for its ring view. -->
+<div id="viewStop" hidden>
+<header class="top">
+  <div class="wrap">
+    <a class="back" href="#near" aria-label="Back to nearby stops"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <div class="where">
+      <h1 id="sName">Bus stop</h1>
+      <p id="sSub"></p>
+    </div>
+    <button class="refresh" id="sRefresh" type="button" aria-label="Refresh now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+  </div>
+</header>
+<main class="wrap">
+  <p class="status"><span class="dot" id="sDot"></span><span id="sFresh">Getting live times</span></p>
+  <ul class="list" id="svcList"></ul>
+  <p class="note" id="sNote"></p>
+</main>
+</div>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:1000;display:flex;justify-content:center;gap:6px;padding:6px max(16px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#0a0c10e0;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+.tab{flex:1;max-width:180px;display:grid;justify-items:center;gap:2px;padding:6px 0 4px;border-radius:14px;color:var(--mute);text-decoration:none;font-size:11.5px;font-weight:600}
+.tab svg{width:25px;height:25px}
+.tab[aria-current=page]{color:var(--ink)}
+.tab[aria-current=page] svg{color:var(--c1)}
+</style>
+<nav class="tabs" aria-label="Views">
+  <a class="tab" id="tabHome" href="#" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" opacity=".35"/><path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"/></svg>Bus 10</a>
+  <a class="tab" id="tabNear" href="#near"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Nearby</a>
+</nav>
 
 <script>
 {
-const STOP = { code: "82071", lat: 1.30726, lng: 103.89545 }, BUS = "10";
-const API = "https://arrivelah2.busrouter.sg/?id=" + STOP.code;
+const HOME = { stop: { code: "82071", lat: 1.30726, lng: 103.89545, name: "Opp Tg Katong Girls' Sch", road: "Tg Katong Rd" }, bus: "10", home: true };
+const API = "https://arrivelah2.busrouter.sg/?id=";
 const POLL = 15000, RETRY = 8000, DUE = 60000, GRACE = 120000, STALE = 45000, RING = 30;
 const LEAFLET = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.";
 const SG = [[1.144, 103.535], [1.494, 104.502]];   // OneMap only covers Singapore
@@ -209,26 +294,42 @@ const SG = [[1.144, 103.535], [1.494, 104.502]];   // OneMap only covers Singapo
 const LOAD = { SEA: ["Seats free", 1], SDA: ["Standing", 2], LSD: ["Crowded", 3] };
 const TYPE = { DD: "Double deck", SD: "Single deck", BD: "Bendy bus" };
 const $ = id => document.getElementById(id);
+const setText = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 
-let buses = [], fetchedAt = 0, failing = false, busy = false, timer = 0, map = null, pins = [], fitted = false, lock = null, asking = false;
+// route: which view is showing. ctx: the stop and bus the ring view is about.
+let route = { view: "home" }, ctx = HOME, lastNear = "#near";
+// The feed is fetched for one stop at a time: feedCode. Its data is dropped when the stop changes, so nothing passes for another stop's live times.
+let feedCode = null, inflight = null, services = [], buses = [], fetchedAt = 0, failing = false, busy = false, again = false, timer = 0;
+let map = null, stopPin = null, pins = [], fitted = false, lock = null, asking = false;
+let STOPS = null, stopsP = null, here = null, hereAt = 0, locState = "idle";
 
 const clockFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Singapore" });
 const clock = ms => clockFmt.format(new Date(ms));
 const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(r).padStart(2, "0"); };
 const km = (a, b) => { const t = x => x * Math.PI / 180, dLat = t(b.lat - a.lat), dLng = t(b.lng - a.lng); const h = Math.sin(dLat / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dLng / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
 const ago = ms => ms < 60000 ? Math.max(0, Math.round(ms / 1000)) + " s ago" : Math.round(ms / 60000) + " min ago";
-const alive = now => buses.filter(b => b.at + GRACE > now);
 const hasPos = b => b.lat > 0.5 && b.lng > 100;
+const alive = (list, now) => list.filter(b => b.at + GRACE > now);
+const byNo = (a, b) => a.localeCompare(b, undefined, { numeric: true });
 
-function parse(d) {
-  const s = d.services.find(v => v && String(v.no) === BUS);
-  if (!s) return [];
+// One service's next buses, soonest first.
+function bussesOf(s) {
   return [s.next, s.next2 ?? s.subsequent, s.next3]
     .filter(n => n && n.time)
-    .map(n => ({ at: Date.parse(n.time), load: n.load, type: n.type, wab: n.feature === "WAB", gps: n.monitored === 1, lat: +n.lat || 0, lng: +n.lng || 0 }))
+    .map(n => ({ at: Date.parse(n.time), load: n.load, type: n.type, wab: n.feature === "WAB", gps: n.monitored === 1, lat: +n.lat || 0, lng: +n.lng || 0, dest: n.destination_code }))
     .filter(b => b.at > 0)
     .sort((a, b) => a.at - b.at);
 }
+function pick() { const s = services.find(v => v && String(v.no) === ctx.bus); buses = s ? bussesOf(s) : []; }
+
+// The full list of bus stops (stops.json, from data.busrouter.sg) loads the first time it's needed.
+function loadStops() {
+  return stopsP ||= fetch("stops.json").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(d => { STOPS = Object.entries(d).map(([code, v]) => ({ code, lng: v[0], lat: v[1], name: v[2], road: v[3], key: (code + " " + v[2] + " " + v[3]).toLowerCase() })); STOPS.byCode = Object.fromEntries(STOPS.map(s => [s.code, s])); return STOPS; })
+    .catch(e => { stopsP = null; throw e; });
+}
+const stopOf = code => (STOPS && STOPS.byCode[code]) || (code === HOME.stop.code ? HOME.stop : { code, lat: 0, lng: 0, name: "Stop " + code, road: "" });
+const placeName = code => STOPS && STOPS.byCode[code] ? STOPS.byCode[code].name : "";
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 function pips(n) { const p = el("span", "pips"); p.setAttribute("aria-hidden", "true"); for (let i = 1; i <= 3; i++) p.append(el("i", i <= n ? "f" : "")); return p; }
@@ -271,8 +372,17 @@ function drawMarks(list, now, span) {
 
 const parts = [".hero", ".cards", ".approach"].map(s => document.querySelector(s));
 
-function render() {
-  const now = Date.now(), list = alive(now), [b1, b2, b3] = list;
+// The ring view's header: bus 10 at home, or the picked bus and stop with a way back.
+function header() {
+  const st = ctx.stop, dest = placeName((buses.find(b => b.dest) || {}).dest);
+  setText($("plate"), ctx.bus); $("plate").setAttribute("aria-label", "Bus " + ctx.bus);
+  setText($("tName"), st.name);
+  setText($("tSub"), ctx.home ? "To Kent Ridge · stop " + st.code : (dest ? "To " + dest + " · " : "") + "stop " + st.code);
+  $("back").hidden = !!ctx.home; $("back").href = "#stop/" + st.code;
+}
+
+function renderRing(now) {
+  const list = alive(buses, now), [b1, b2, b3] = list;
   const long = b => !!b && b.at - now >= 3600000;
   const age = now - fetchedAt, stale = age > STALE;
   // Times from an old reply, or from before the feed dropped, are greyed so they never pass for live.
@@ -283,13 +393,13 @@ function render() {
     const lbl = b1.at - now <= DUE ? "Next bus" : "Next bus in";
     $("heroLbl").textContent = old ? "Last known: " + lbl.toLowerCase() : lbl;
     $("heroTime").textContent = countdown(b1, now);
-    const far = hasPos(b1) ? " · " + km(STOP, b1).toFixed(1) + " km from the stop" : "";
+    const far = hasPos(b1) && hasPos(ctx.stop) ? " · " + km(ctx.stop, b1).toFixed(1) + " km from the stop" : "";
     $("heroSub").textContent = "Arrives about " + clock(b1.at) + far;
   } else {
-    // "None" only when the feed answered with no bus 10; if it can't be reached, say so.
+    // "None" only when the feed answered with no times for this bus; if it can't be reached, say so.
     $("heroLbl").textContent = "Next bus";
     $("heroTime").textContent = failing ? "Offline" : fetchedAt ? "None" : "-";
-    $("heroSub").textContent = failing ? "Retrying every 8 s. Tap refresh to try now." : fetchedAt ? "No bus 10 times right now" : "Getting live times";
+    $("heroSub").textContent = failing ? "Retrying every 8 s. Tap refresh to try now." : fetchedAt ? "No bus " + ctx.bus + " times right now" : "Getting live times";
   }
   const off = !b1 && failing;
   $("heroTime").className = "big num" + (long(b1) || off ? " long" : "") + (off ? " off" : "") + (!b1 && !failing && !fetchedAt ? " wait" : "");
@@ -302,17 +412,94 @@ function render() {
   const last = list.length ? (list[list.length - 1].at - now) / 60000 : 0, span = [30, 45, 60, 90].find(s => s >= last + 3) || 90;
   [...$("ticks").children].forEach((t, i) => { t.textContent = i === 0 ? "Now" : Math.round(span * i / 3) + (i === 3 ? " min" : ""); });
   drawMarks(list, now, span);
+}
 
-  // Green "Live" only while the last good reply is fresh; older data turns amber, failures red.
-  const ok = !!fetchedAt && !failing && !stale;
-  $("dot").className = "dot " + (!fetchedAt ? (failing ? "bad" : "") : failing ? (age > 60000 ? "bad" : "warn") : stale ? "warn" : "ok") + (ok && age < 1600 ? " ping" : "");
-  $("fresh").textContent = !fetchedAt ? (failing ? "Can't reach the live feed. Retrying" : "Getting live times")
+// Every bus at the chosen stop, by service number. Rows are updated in place, never rebuilt, so a tap is never lost mid-refresh.
+const rows = new Map();
+const mins = (b, now) => !b ? "-" : b.at - now <= DUE ? "Now" : Math.floor((b.at - now) / 60000) + "";
+function stopRow(no) {
+  const li = el("li"), a = el("a", "row"), badge = el("span", "badge num", no), rt = el("span", "rt"), dest = el("b"), later = el("span", "later num");
+  const rd = el("span", "rd"), next = el("span", "next num"), n = el("span"), unit = el("small", "", "min"), load = el("span", "pips");
+  load.setAttribute("aria-hidden", "true"); next.append(n, unit); rd.append(next, load); rt.append(dest, later);
+  a.append(badge, rt, rd); a.insertAdjacentHTML("beforeend", '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>');
+  li.append(a);
+  return { li, a, dest, later, n, unit, load, loadKey: null };
+}
+function renderStop(now) {
+  const st = stopOf(route.code);
+  setText($("sName"), st.name); setText($("sSub"), (st.road ? st.road + " · " : "") + "stop " + st.code);
+  const list = services.map(s => ({ no: String(s.no), b: alive(bussesOf(s), now) })).sort((a, b) => byNo(a.no, b.no));
+  const ul = $("svcList"), seen = new Set();
+  list.forEach((s, i) => {
+    let r = rows.get(s.no);
+    if (!r) { r = stopRow(s.no); rows.set(s.no, r); }
+    seen.add(s.no);
+    if (ul.children[i] !== r.li) ul.insertBefore(r.li, ul.children[i] || null);
+    const [b1, b2, b3] = s.b, dest = placeName((s.b.find(b => b.dest) || {}).dest), t = mins(b1, now);
+    r.a.href = "#stop/" + st.code + "/" + encodeURIComponent(s.no);
+    r.a.setAttribute("aria-label", "Bus " + s.no + (dest ? " to " + dest : "") + ", " + (t === "Now" ? "arriving now" : t === "-" ? "no time" : t + " min"));
+    setText(r.dest, dest ? "To " + dest : "Bus " + s.no);
+    setText(r.later, b2 ? "then " + [b2, b3].filter(Boolean).map(b => mins(b, now)).join(" · ").replace(/^Now/, "now") + (mins(b3 || b2, now) === "Now" ? "" : " min") : b1 ? "No more times yet" : "No time right now");
+    setText(r.n, t); r.unit.hidden = !/^\d+$/.test(t);
+    const lk = b1 && LOAD[b1.load] ? b1.load : "";
+    if (r.loadKey !== lk) { r.loadKey = lk; r.load.className = "pips " + lk; r.load.replaceChildren(...(lk ? pips(LOAD[lk][1]).childNodes : [])); }
+  });
+  rows.forEach((r, no) => { if (!seen.has(no)) { r.li.remove(); rows.delete(no); } });
+  const age = now - fetchedAt;
+  ul.classList.toggle("old", !!fetchedAt && (failing || age > STALE));
+  setText($("sNote"), !fetchedAt ? (failing ? "Can't reach the live feed. Retrying every 8 s." : "") : list.length ? "Only buses with live times are listed. Tap one for its ring view." : "No buses at this stop right now.");
+}
+
+// The status pill: green "Live" only while the last good reply is fresh; older data turns amber, failures red.
+function status(now) {
+  const age = now - fetchedAt, stale = age > STALE, ok = !!fetchedAt && !failing && !stale;
+  const cls = "dot " + (!fetchedAt ? (failing ? "bad" : "") : failing ? (age > 60000 ? "bad" : "warn") : stale ? "warn" : "ok") + (ok && age < 1600 ? " ping" : "");
+  const txt = !fetchedAt ? (failing ? "Can't reach the live feed. Retrying" : "Getting live times")
     : failing ? "Offline, last update " + ago(age) : stale ? "Updating, last update " + ago(age) : "Live, updated " + ago(age);
+  ["dot", "sDot"].forEach(id => { $(id).className = cls; });
+  ["fresh", "sFresh"].forEach(id => setText($(id), txt));
+}
+
+function render() {
+  const now = Date.now();
+  if (route.view === "home" || route.view === "bus") renderRing(now);
+  else if (route.view === "stop") renderStop(now);
+  status(now);
+}
+
+// Nearby: the 15 closest stops to you, or stops whose number, name or road matches the search.
+const dist = m => m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1000).toFixed(1) + " km";
+function locate() {
+  if (!navigator.geolocation) { locState = "none"; drawNear(); return; }
+  locState = "finding"; $("locate").classList.add("busy"); drawNear();
+  navigator.geolocation.getCurrentPosition(
+    p => { here = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; hereAt = Date.now(); locState = "ok"; $("locate").classList.remove("busy"); drawNear(); },
+    e => { locState = e && e.code === 1 ? "denied" : "error"; $("locate").classList.remove("busy"); drawNear(); },
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+}
+function drawNear() {
+  if (!STOPS) { setText($("nearNote"), "Loading bus stops"); loadStops().then(drawNear, () => setText($("nearNote"), "Couldn't load the list of bus stops. Check your connection and try again.")); return; }
+  const q = $("q").value.trim().toLowerCase().replace(/\s+/g, " ");
+  let items = q ? STOPS.filter(s => q.split(" ").every(w => s.key.includes(w))) : here ? STOPS : [];
+  items = items.map(s => ({ s, d: here ? km(here, s) * 1000 : 0 }));
+  items.sort(here ? (a, b) => a.d - b.d : (a, b) => a.s.name.localeCompare(b.s.name));
+  items = items.slice(0, q ? 30 : 15);
+  setText($("nearSub"), q ? (here ? "Search results, closest first" : "Search results") : here ? "Closest to you" + (here.acc > 150 ? ", location is rough (" + dist(here.acc) + ")" : "") : "Closest to where you are");
+  const msg = { finding: "Finding your location", denied: "Location is off for this app. Allow it in Settings > Privacy > Location Services, or search above.", error: "Couldn't get your location. Tap the arrow to try again, or search above.", none: "This browser can't share its location. Search above." }[locState];
+  setText($("nearNote"), q && !items.length ? "No stops match \"" + $("q").value.trim() + "\"." : !q && !here ? msg || "" : "");
+  $("nearList").replaceChildren(...items.map(({ s, d }) => {
+    const li = el("li"), a = el("a", "row"), rt = el("span", "rt"), rd = el("span", "rd");
+    a.href = "#stop/" + s.code;
+    rt.append(el("b", "", s.name), el("span", "num", s.road + " · " + s.code));
+    if (here) { rd.append(el("b", "num", dist(d))); if (d < 3000) rd.append(el("small", "num", Math.max(1, Math.round(d / 80)) + " min walk")); }
+    a.append(rt, rd); a.insertAdjacentHTML("beforeend", '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>');
+    li.append(a); return li;
+  }));
 }
 
 function drawMap() {
-  if (!map) return;
-  const list = alive(Date.now());
+  if (!map || $("viewHome").hidden) return;
+  const list = alive(buses, Date.now());
   pins.forEach(p => p.remove());
   pins = list.map((b, i) => hasPos(b) && L.marker([b.lat, b.lng], { keyboard: false, zIndexOffset: 100 - i, icon: L.divIcon({ className: "", html: '<div class="pin b' + (i + 1) + '">' + (i + 1) + "</div>", iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(map)).filter(Boolean);
   const b1 = list[0];
@@ -322,40 +509,82 @@ function drawMap() {
 
 function fit() {
   if (!map) return;
-  const first = alive(Date.now()).find(hasPos);
-  if (first) map.fitBounds([[STOP.lat, STOP.lng], [first.lat, first.lng]], { padding: [48, 48], maxZoom: 16 });
-  else map.setView([STOP.lat, STOP.lng], 16);
+  const first = alive(buses, Date.now()).find(hasPos), st = ctx.stop;
+  if (!hasPos(st)) return;
+  if (first) map.fitBounds([[st.lat, st.lng], [first.lat, first.lng]], { padding: [48, 48], maxZoom: 16 });
+  else map.setView([st.lat, st.lng], 16);
 }
 
-async function getFeed(signal) {
-  const r = await fetch(API, { cache: "no-store", signal });
+// Moves the map to the ring view's stop.
+function placeStop() {
+  if (!map) return;
+  pins.forEach(p => p.remove()); pins = [];
+  const st = ctx.stop;
+  if (hasPos(st)) stopPin.setLatLng([st.lat, st.lng]);
+  stopPin.setIcon(L.divIcon({ className: "", html: '<div class="pin stop">' + (ctx.home ? "Your stop" : "This stop") + "</div>", iconSize: [90, 28], iconAnchor: [45, 14] }));
+}
+
+async function getFeed(code, signal) {
+  const r = await fetch(API + code, { cache: "no-store", signal });
   if (!r.ok) throw new Error("HTTP " + r.status);
   const d = await r.json();
   if (!d || !Array.isArray(d.services)) throw new Error("No services list");
   return d;
 }
 
+const spin = on => ["refresh", "sRefresh"].forEach(id => $(id).classList.toggle("spin", on));
+
 // One request at a time, with 8 s for all of it (body included), so a reply that stalls halfway can't stop the polling.
+// A reply for a stop that is no longer on screen is dropped, and the stop on screen is asked for at once.
 async function poll() {
-  if (busy) return;
-  busy = true; clearTimeout(timer); $("refresh").classList.add("spin");
+  const want = feedCode;
+  clearTimeout(timer);
+  if (!want) return;
+  if (busy) { if (want !== inflight) again = true; return; }
+  busy = true; inflight = want; spin(true);
   const ctl = new AbortController();
   let cut = 0;
   try {
-    const req = getFeed(ctl.signal);
+    const req = getFeed(want, ctl.signal);
     req.catch(() => {});
     const limit = new Promise((_, no) => { cut = setTimeout(() => { ctl.abort(); no(new Error("Timed out")); }, 8000); });
-    buses = parse(await Promise.race([req, limit]));
-    fetchedAt = Date.now(); failing = false;
+    const d = await Promise.race([req, limit]);
+    if (want === feedCode) { services = d.services.filter(Boolean); pick(); fetchedAt = Date.now(); failing = false; }
   } catch (e) {
-    failing = true;
+    if (want === feedCode) failing = true;
   } finally {
-    clearTimeout(cut); busy = false; $("refresh").classList.remove("spin");
+    clearTimeout(cut); busy = false; inflight = null; spin(false);
   }
-  try { render(); drawMap(); } finally {
+  if (again || want !== feedCode) { again = false; return poll(); }
+  try { header(); render(); drawMap(); } finally {
     clearTimeout(timer);
-    if (!document.hidden) timer = setTimeout(poll, failing ? RETRY : POLL);
+    if (!document.hidden && feedCode) timer = setTimeout(poll, failing ? RETRY : POLL);
   }
+}
+
+// Views follow the address: "" is bus 10, "#near" the nearby list, "#stop/82071" a stop, "#stop/82071/10" a bus at a stop.
+function go() {
+  const h = decodeURIComponent(location.hash.replace(/^#\/?/, "")), m = h.match(/^stop\/(\d{5})(?:\/([0-9A-Za-z]{1,5}))?$/);
+  route = h === "near" ? { view: "near" } : m ? { view: m[2] ? "bus" : "stop", code: m[1], bus: m[2] } : { view: "home" };
+  const ring = route.view === "home" || route.view === "bus";
+  $("viewHome").hidden = !ring; $("viewNear").hidden = route.view !== "near"; $("viewStop").hidden = route.view !== "stop";
+  const nearTab = route.view !== "home";
+  if (nearTab) lastNear = location.hash || "#near";
+  [[$("tabHome"), !nearTab], [$("tabNear"), nearTab]].forEach(([t, on]) => on ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
+
+  if (route.view !== "home" && !STOPS) loadStops().then(() => { if (route.view === "bus") ctx = { stop: stopOf(route.code), bus: route.bus }; placeStop(); fit(); header(); render(); if (route.view === "near") drawNear(); }, () => {});
+  const code = route.view === "home" ? HOME.stop.code : route.view === "near" ? null : route.code;
+  if (code !== feedCode) { feedCode = code; services = []; buses = []; fetchedAt = 0; failing = false; rows.forEach(r => r.li.remove()); rows.clear(); }
+  if (ring) {
+    const next = route.view === "home" ? HOME : { stop: stopOf(route.code), bus: route.bus };
+    if (next.stop.code !== ctx.stop.code || next.bus !== ctx.bus) { ctx = next; fitted = false; pick(); placeStop(); }
+    if (map) { map.invalidateSize(); if (!fitted) fit(); }
+    header();
+  }
+  if (route.view === "near") { if (!here || Date.now() - hereAt > 60000) locate(); else drawNear(); }
+  scrollTo(0, 0);
+  render(); drawMap();
+  poll();
 }
 
 async function keepAwake(on) {
@@ -375,10 +604,11 @@ async function keepAwake(on) {
 function initMap() {
   if (!window.L || map) return;
   $("mapbox").hidden = false;
-  map = L.map("map", { zoomControl: false, attributionControl: true, minZoom: 11, maxZoom: 19, maxBounds: SG, maxBoundsViscosity: 1 }).setView([STOP.lat, STOP.lng], 16);
+  map = L.map("map", { zoomControl: false, attributionControl: true, minZoom: 11, maxZoom: 19, maxBounds: SG, maxBoundsViscosity: 1 }).setView([HOME.stop.lat, HOME.stop.lng], 16);
   // OneMap (Singapore Land Authority) needs no key. CARTO's free tiles now answer "API key required", which left the map blank.
   L.tileLayer("https://www.onemap.gov.sg/maps/tiles/Night/{z}/{x}/{y}.png", { minZoom: 11, maxZoom: 19, bounds: SG, attribution: '<img src="https://www.onemap.gov.sg/web-assets/images/logo/om_logo.png" alt="" style="height:14px;width:14px;vertical-align:-2px">&nbsp;<a href="https://www.onemap.gov.sg/" target="_blank" rel="noopener noreferrer">OneMap</a>&nbsp;&copy;&nbsp;contributors&nbsp;&#124;&nbsp;<a href="https://www.sla.gov.sg/" target="_blank" rel="noopener noreferrer">Singapore Land Authority</a>' }).addTo(map);
-  L.marker([STOP.lat, STOP.lng], { keyboard: false, zIndexOffset: 200, icon: L.divIcon({ className: "", html: '<div class="pin stop">Your stop</div>', iconSize: [90, 28], iconAnchor: [45, 14] }) }).addTo(map);
+  stopPin = L.marker([HOME.stop.lat, HOME.stop.lng], { keyboard: false, zIndexOffset: 200, icon: L.divIcon({ className: "", html: '<div class="pin stop">Your stop</div>', iconSize: [90, 28], iconAnchor: [45, 14] }) }).addTo(map);
+  placeStop(); fit();
   drawMap();
 }
 function loadMap() {
@@ -398,7 +628,13 @@ if ("wakeLock" in navigator) {
 }
 
 $("refresh").addEventListener("click", poll);
+$("sRefresh").addEventListener("click", poll);
 $("recenter").addEventListener("click", fit);
+$("locate").addEventListener("click", locate);
+$("q").addEventListener("input", drawNear);
+// The Nearby tab returns to the stop or bus you last had open there; tapping it again goes back to the list.
+$("tabNear").addEventListener("click", e => { if (route.view === "home" && lastNear !== "#near") { e.preventDefault(); location.hash = lastNear; } });
+addEventListener("hashchange", go);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { clearTimeout(timer); return; }
   poll();
@@ -407,8 +643,7 @@ document.addEventListener("visibilitychange", () => {
 addEventListener("online", poll);
 addEventListener("pageshow", e => { if (e.persisted) poll(); });
 setInterval(render, 1000);
-render();
-poll();
+go();
 loadMap();
 }
 </script>

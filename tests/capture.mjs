@@ -25,8 +25,17 @@ function tilePng() {
 }
 const TILE = tilePng();
 const iso = ms => new Date(ms + 8 * 3600000).toISOString().slice(0, 19) + "+08:00";
-const bus = (inMs, load, type, gps, lat, lng) => ({ time: iso(Date.now() + inMs), duration_ms: inMs, lat, lng, load, feature: "WAB", type, visit_number: 1, origin_code: "75009", destination_code: "16009", monitored: gps ? 1 : 0 });
-const reply = kind => {
+const bus = (inMs, load, type, gps, lat, lng, dest = "16009") => ({ time: iso(Date.now() + inMs), duration_ms: inMs, lat, lng, load, feature: "WAB", type, visit_number: 1, origin_code: "75009", destination_code: dest, monitored: gps ? 1 : 0 });
+// Any stop other than 82071 gets a fuller list of services, for the stop page.
+const other = () => ({ services: [
+  { no: "10", next: bus(5 * 60000 + 30000, "SEA", "DD", true, 1.3050, 103.8850, "75009"), next2: bus(19 * 60000, "SDA", "DD", true, 1.31, 103.87, "75009"), next3: null },
+  { no: "31", next: bus(40000, "SDA", "DD", true, 1.3080, 103.8970, "52009"), next2: bus(13 * 60000, "SEA", "DD", true, 1.3200, 103.9100, "52009"), next3: bus(26 * 60000, "SEA", "SD", false, 0, 0, "52009") },
+  { no: "134", next: bus(9 * 60000, "LSD", "SD", true, 1.3000, 103.8800, "80289"), next2: bus(21 * 60000, "SEA", "SD", true, 1.29, 103.87, "80289"), next3: null },
+  { no: "197", next: bus(12 * 60000, "SEA", "DD", true, 1.3020, 103.8890, "28009"), next2: null, next3: null },
+  { no: "43", next: bus(64 * 60000, "SEA", "SD", false, 0, 0, "65009"), next2: null, next3: null },
+] });
+const reply = (kind, id) => {
+  if (id && id !== "82071") return other();
   const others = [{ no: "31", operator: "SBST", next: bus(6 * 60000, "SDA", "DD", true, 1.3032, 103.9035), subsequent: null, next2: null, next3: null }];
   if (kind === "none") return { services: others };
   const first = kind === "arriving" ? 40000 : kind === "late" ? 64 * 60000 : 7 * 60000 + 45000;
@@ -36,8 +45,9 @@ const reply = kind => {
 
 const server = await serve();
 const browser = await launch();
-async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait = 1800, width = 390, height = 844, full = true, mobile = true } = {}) {
+async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait = 1800, width = 390, height = 844, full = true, mobile = true, hash = "", geo } = {}) {
   const page = await browser.newPage();
+  if (geo) { await browser.defaultBrowserContext().overridePermissions("http://127.0.0.1:8765", ["geolocation"]); await page.setGeolocation(geo); }
   await page.setViewport({ width, height, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile });
   const errors = [];
   page.on("pageerror", e => errors.push(String(e)));
@@ -46,13 +56,13 @@ async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait =
   page.on("request", req => {
     const u = req.url();
     if (u.startsWith("http://127.0.0.1:8765/")) return req.continue();
-    if (u.includes("arrivelah")) return req.respond({ status: failAfter && ++calls > failAfter ? 503 : status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(reply(kind)) });
+    if (u.includes("arrivelah")) return req.respond({ status: failAfter && ++calls > failAfter ? 503 : status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(reply(kind, new URL(u).searchParams.get("id"))) });
     if (u.includes("leaflet.min.js")) return req.respond({ status: 200, contentType: "application/javascript", body: fs.readFileSync(LEAF + "leaflet.js") });
     if (u.includes("leaflet.min.css")) return req.respond({ status: 200, contentType: "text/css", body: fs.readFileSync(LEAF + "leaflet.css") });
     if (u.startsWith("https://www.onemap.gov.sg/")) return req.respond({ status: 200, contentType: "image/png", body: TILE });
     return req.abort();
   });
-  await page.goto(APP, { waitUntil: "load" });
+  await page.goto(APP + hash, { waitUntil: "load" });
   await new Promise(r => setTimeout(r, wait));
   await page.evaluate(() => document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} }));
   await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: full });
@@ -68,6 +78,12 @@ await shot("offline-390", { status: 500, full: false });
 await shot("over-an-hour-375", { kind: "late", width: 375, height: 812, full: false });
 await shot("stale-390", { failAfter: 1, wait: 17500, full: false });
 await shot("desktop", { width: 1440, height: 900, mobile: false, full: false });
+const atHome = { latitude: 1.30745, longitude: 103.8953, accuracy: 25 };
+await shot("nearby-390", { hash: "#near", geo: atHome, full: false });
+await shot("nearby-full", { hash: "#near", geo: atHome });
+await shot("stop-390", { hash: "#stop/82079", full: false });
+await shot("stop-320", { hash: "#stop/82079", width: 320, height: 640, full: false });
+await shot("bus-at-stop-390", { hash: "#stop/82079/31", full: false });
 await browser.close();
 server.close();
 console.log("saved", fs.readdirSync(OUT).join(" "));

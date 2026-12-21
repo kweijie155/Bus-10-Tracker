@@ -7,6 +7,8 @@ Live arrival times for bus 10 at Opp Tg Katong Girls' Sch (stop 82071), towards 
 - where buses 1, 2 and 3 are on a line counting down to the stop
 - a map with the stop and the buses on their way
 
+A second tab, Nearby, lists the bus stops closest to you (or finds one by search). Tap a stop to see every bus there, and tap a bus to see the same ring view for it.
+
 The look is a dark dashboard with a ring around the countdown that closes as the bus gets near.
 
 ## Put it on your iPhone
@@ -19,9 +21,10 @@ GitHub Pages only works on a private repo with GitHub Pro, Team or Enterprise. O
 
 ## Data
 
-Bus times come from LTA DataMall's Bus Arrival API, the same feed the SG Buses app uses, through [arrivelah](https://github.com/cheeaun/arrivelah), which needs no API key. Map tiles are from [OneMap](https://www.onemap.gov.sg/) © contributors, Singapore Land Authority.
+Bus times come from LTA DataMall's Bus Arrival API, the same feed the SG Buses app uses, through [arrivelah](https://github.com/cheeaun/arrivelah), which needs no API key. Map tiles are from [OneMap](https://www.onemap.gov.sg/) © contributors, Singapore Land Authority. The list of bus stops is from [busrouter.sg](https://busrouter.sg/) (`stops.json`).
 
 ## Files
 
 - `index.html`: the whole app (HTML, CSS and JavaScript in one file)
+- `stops.json`: all Singapore bus stops, used by the Nearby tab
 - `manifest.webmanifest`, `icon-180.png`, `icon-512.png`: the Home Screen name and icon
