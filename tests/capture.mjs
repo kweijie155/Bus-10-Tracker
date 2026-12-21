@@ -43,12 +43,21 @@ const reply = (kind, id) => {
   return { services: [{ no: "10", operator: "GAS", next: b1, subsequent: b2, next2: b2, next3: b3 }, ...others] };
 };
 
+// First and last buses: all day, or for "closed" bus 10's first bus two hours from now.
+const hm = m => { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + String(m % 60).padStart(2, "0"); };
+function firstlast(hours) {
+  const open = "0545 2340 = = = =", sg = new Date(Date.now() + 8 * 3600000), now = sg.getUTCHours() * 60 + sg.getUTCMinutes();
+  const home = hours === "closed" ? hm(now + 120) + " " + hm(now + 180) + " = = = =" : "0000 2400 = = = =";
+  return { "82071": ["10 " + home, "31 " + "0000 2400 = = = ="], "82079": ["10 0000 2400 = = = =", "31 0000 2400 = = = =", "134 0000 2400 = = = =", "197 0000 2400 = = = =", "43 0000 2400 = = = =", "43e " + hm(now + 300) + " " + hm(now + 420) + " - - - -", "853M - - - - " + open.slice(0, 9)] };
+}
+
 const server = await serve();
 const browser = await launch();
-async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait = 1800, width = 390, height = 844, full = true, mobile = true, hash = "", geo, saved, scroll = 0 } = {}) {
-  const page = await browser.newPage();
+async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait = 1800, width = 390, height = 844, full = true, mobile = true, hash = "", geo, saved, scroll = 0, hours = "open", type = "" } = {}) {
+  const context = await browser.createBrowserContext(), page = await context.newPage();
+  await page.setBypassServiceWorker(true);
   await page.evaluateOnNewDocument(list => { try { localStorage.setItem("bus10.saved", JSON.stringify(list || [])); } catch (e) {} }, saved || []);
-  if (geo) { await browser.defaultBrowserContext().overridePermissions("http://127.0.0.1:8765", ["geolocation"]); await page.setGeolocation(geo); }
+  if (geo) { await context.overridePermissions("http://127.0.0.1:8765", ["geolocation"]); await page.setGeolocation(geo); }
   await page.setViewport({ width, height, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile });
   const errors = [];
   page.on("pageerror", e => errors.push(String(e)));
@@ -56,6 +65,7 @@ async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait =
   let calls = 0;
   page.on("request", req => {
     const u = req.url();
+    if (u.startsWith("http://127.0.0.1:8765/firstlast.json")) return req.respond({ status: 200, contentType: "application/json", body: JSON.stringify(firstlast(hours)) });
     if (u.startsWith("http://127.0.0.1:8765/")) return req.continue();
     if (u.includes("arrivelah")) return req.respond({ status: failAfter && ++calls > failAfter ? 503 : status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(reply(kind, new URL(u).searchParams.get("id"))) });
     if (u.includes("leaflet.min.js")) return req.respond({ status: 200, contentType: "application/javascript", body: fs.readFileSync(LEAF + "leaflet.js") });
@@ -65,13 +75,14 @@ async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait =
   });
   await page.goto(APP + hash, { waitUntil: "load" });
   await new Promise(r => setTimeout(r, wait));
+  if (type) { await page.type("#q", type); await new Promise(r => setTimeout(r, 800)); }
   await page.evaluate(() => document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} }));
   if (scroll) { await page.evaluate(y => { document.getElementById("scroller").scrollTop = y; }, scroll); await new Promise(r => setTimeout(r, 300)); }
   // The app scrolls inside its own panel, so a full-length picture needs a window as tall as that panel.
   if (full) { const h = await page.evaluate(() => Math.max(innerHeight, document.getElementById("scroller").scrollHeight)); await page.setViewport({ width, height: h, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile }); await new Promise(r => setTimeout(r, 400)); }
   await page.screenshot({ path: `${OUT}/${name}.png` });
   if (errors.length) console.log(name, "errors", errors);
-  await page.close();
+  await context.close();
 }
 await shot("mobile", { full: false });
 await shot("mobile-full");
@@ -90,6 +101,10 @@ await shot("stop-390", { hash: "#stop/82079", full: false });
 await shot("stop-320", { hash: "#stop/82079", width: 320, height: 640, full: false });
 await shot("bus-at-stop-390", { hash: "#stop/82079/31", full: false });
 await shot("scrolled-390", { full: false, scroll: 520 });
+await shot("not-running-390", { kind: "none", hours: "closed", full: false });
+await shot("bus-search-390", { hash: "#near", geo: atHome, type: "10", full: false });
+await shot("route-390", { hash: "#bus/10", geo: atHome, wait: 2500, full: false });
+await shot("stop-full", { hash: "#stop/82079" });
 await browser.close();
 server.close();
 console.log("saved", fs.readdirSync(OUT).join(" "));

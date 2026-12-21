@@ -40,10 +40,20 @@ const reply = (kind, id = "82071") => {
   const others = [{ no: "31", operator: "SBST", next: bus(6 * 60000, "SDA", "DD", true, 1.3032, 103.9035), subsequent: null, next2: null, next3: null }];
   if (kind === "none") return { services: others };
   const first = kind === "arriving" ? 40000 : 4 * 60000 + 12000;
-  const b1 = bus(first, "SEA", "DD", true, 1.3091, 103.9121), b2 = bus(16 * 60000 + 40000, "SDA", "DD", true, 1.3141, 103.9338), b3 = bus(31 * 60000 + 5000, "SEA", "SD", false, 0, 0);
+  // "midway": the only tracked bus is halfway along a 1.7 km straight stretch, 850 m from any point of the simplified route shape
+  const b1 = kind === "midway" ? bus(first, "SEA", "DD", true, 1.34092, 103.94747) : bus(first, "SEA", "DD", true, 1.3091, 103.9121), b2 = kind === "midway" ? bus(16 * 60000 + 40000, "SDA", "DD", false, 0, 0) : bus(16 * 60000 + 40000, "SDA", "DD", true, 1.3141, 103.9338), b3 = bus(31 * 60000 + 5000, "SEA", "SD", false, 0, 0);
   // next2 before next on purpose in "unsorted": the app must sort by time
   return { services: [{ no: "10", operator: "GAS", ...(kind === "unsorted" ? { next: b2, subsequent: b1, next2: b1, next3: b3 } : { next: b1, subsequent: b2, next2: b2, next3: b3 }) }, ...others] };
 };
+
+// First and last buses: every bus runs all day, so results don't depend on the time of day, except "closed",
+// where bus 10's first bus is two hours from now.
+const hm = m => { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + String(m % 60).padStart(2, "0"); };
+function firstlast(hours) {
+  const open = "0000 2400 = = = =", sg = new Date(Date.now() + 8 * 3600000), now = sg.getUTCHours() * 60 + sg.getUTCMinutes();
+  const home = hours === "closed" ? hm(now + 120) + " " + hm(now + 180) + " = = = =" : open;
+  return { "82071": ["10 " + home, "31 " + open], "82079": ["10 " + open, "31 " + open, "134 " + open, "197 " + open, "43 " + open] };
+}
 
 const server = await serve();
 const browser = await launch();
@@ -62,9 +72,11 @@ async function snap(page, path) {
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await new Promise(r => setTimeout(r, 200));
 }
-async function run(kind, { status = 200, shot = true, extra, hash = "", geo, deny = false, slowHome = false } = {}) {
-  const page = await browser.newPage();
-  if (geo) { await browser.defaultBrowserContext().overridePermissions("http://127.0.0.1:8765", ["geolocation"]); await page.setGeolocation(geo); }
+async function run(kind, { status = 200, shot = true, extra, hash = "", geo, deny = false, slowHome = false, hours = "open" } = {}) {
+  const context = await browser.createBrowserContext();   // each run starts like a fresh phone: no saved stops or kept times
+  const page = await context.newPage();
+  await page.setBypassServiceWorker(true);                  // the offline copy has its own test below
+  if (geo) { await context.overridePermissions("http://127.0.0.1:8765", ["geolocation"]); await page.setGeolocation(geo); }
   if (deny) await page.evaluateOnNewDocument(() => { navigator.geolocation.getCurrentPosition = (ok, no) => setTimeout(() => no({ code: 1, message: "User denied" }), 50); });
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "dark" }]);
@@ -73,12 +85,14 @@ async function run(kind, { status = 200, shot = true, extra, hash = "", geo, den
   page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
   await page.setRequestInterception(true);
   let feedCalls = 0;
+  const feed = { status };
   page.on("request", req => {
     const u = req.url();
+    if (u.startsWith("http://127.0.0.1:8765/firstlast.json")) return req.respond({ status: 200, contentType: "application/json", body: JSON.stringify(firstlast(hours)) });
     if (u.startsWith("http://127.0.0.1:8765/")) return req.continue();
     if (u.startsWith("https://arrivelah2.busrouter.sg/")) {
       feedCalls++;
-      const id = new URL(u).searchParams.get("id"), send = () => req.respond({ status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: status === 200 ? JSON.stringify(reply(kind, id)) : "Internal Server Error" }).catch(() => {});
+      const id = new URL(u).searchParams.get("id"), send = () => req.respond({ status: feed.status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: feed.status === 200 ? JSON.stringify(reply(kind, id)) : "Internal Server Error" }).catch(() => {});
       return slowHome && id === "82071" ? setTimeout(send, 1500) : send();
     }
     if (u.includes("leaflet.min.js")) return req.respond({ status: 200, contentType: "application/javascript", body: fs.readFileSync(LEAF + "leaflet.js") });
@@ -88,12 +102,12 @@ async function run(kind, { status = 200, shot = true, extra, hash = "", geo, den
   });
   await page.goto(APP + hash, { waitUntil: "load" });
   await new Promise(r => setTimeout(r, 1500));
-  const read = () => page.evaluate(() => Object.fromEntries(["heroLbl", "heroTime", "heroSub", "heroChips", "t2", "m2", "t3", "m3", "fresh", "mapnote", "ticks"].map(id => [id, document.getElementById(id).textContent.trim()]).concat([["dot", document.getElementById("dot").className], ["marks", [...document.querySelectorAll(".mark:not([hidden])")].map(t => t.textContent)], ["markX", [...document.querySelectorAll(".mark:not([hidden])")].map(t => t.getBoundingClientRect().left)], ["ring", document.getElementById("ring").className], ["bigFont", getComputedStyle(document.getElementById("heroTime")).fontSize], ["pins", document.querySelectorAll(".leaflet-marker-icon").length], ["tiles", [...document.querySelectorAll(".leaflet-tile-loaded")].map(t => t.src)], ["scrollW", (() => { const sc = document.getElementById("scroller"); return Math.max(document.documentElement.scrollWidth, innerWidth + sc.scrollWidth - sc.clientWidth); })()]])));
+  const read = () => page.evaluate(() => Object.fromEntries(["heroLbl", "heroTime", "heroSub", "heroChips", "t2", "m2", "t3", "m3", "fresh", "mapnote", "ticks", "hoursT"].map(id => [id, document.getElementById(id).textContent.trim()]).concat([["dot", document.getElementById("dot").className], ["marks", [...document.querySelectorAll(".mark:not([hidden])")].map(t => t.textContent)], ["markX", [...document.querySelectorAll(".mark:not([hidden])")].map(t => t.getBoundingClientRect().left)], ["ring", document.getElementById("ring").className], ["bigFont", getComputedStyle(document.getElementById("heroTime")).fontSize], ["pins", document.querySelectorAll(".leaflet-marker-icon").length], ["tiles", [...document.querySelectorAll(".leaflet-tile-loaded")].map(t => t.src)], ["line", document.querySelectorAll(".leaflet-overlay-pane path").length], ["scrollW", (() => { const sc = document.getElementById("scroller"); return Math.max(document.documentElement.scrollWidth, innerWidth + sc.scrollWidth - sc.clientWidth); })()]])));
   const a = await read();
   if (shot) await snap(page, `${OUT}/${kind}${status === 200 ? "" : "-" + status}${hash ? "-" + hash.replace(/\W+/g, "-") : ""}.png`);
-  const res = { a, errors, feedCalls, page };
+  const res = { a, errors, feedCalls, page, feed };
   if (extra) await extra(res, read);
-  await page.close();
+  await context.close();
   return res;
 }
 
@@ -127,15 +141,21 @@ async function run(kind, { status = 200, shot = true, extra, hash = "", geo, den
   check("normal: bus after next about 16:3x", Math.abs(secs(a.t2) - 1000) <= 3, a.t2);
   check("normal: third bus about 31:0x", Math.abs(secs(a.t3) - 1865) <= 3, a.t3);
   check("normal: chips", a.heroChips.includes("Seats free") && a.heroChips.includes("Double deck") && a.heroChips.includes("Live GPS"), a.heroChips);
-  check("normal: 2nd bus details say Standing", a.m2.includes("Standing") && a.m2.includes("GPS"), a.m2);
+  check("normal: 2nd bus details say Standing and how many stops away", a.m2.includes("Standing") && a.m2.includes("14 stops away"), a.m2);
   check("normal: 3rd bus says Scheduled", a.m3.includes("Scheduled") && a.m3.includes("Single deck"), a.m3);
-  check("normal: distance shown", /km from the stop/.test(a.heroSub), a.heroSub);
+  check("normal: says how many stops away the bus is", /· 7 stops away$/.test(a.heroSub), a.heroSub);
+  check("normal: today's first and last bus", /^(Today: first bus 12:00\sAM, last bus 12:00\sAM|Last bus at 12:00\sAM)$/i.test(a.hoursT), a.hoursT);
+  check("normal: map draws the route from the buses to the stop", a.line === 1, a.line);
   check("normal: line ticks are round numbers", /^Now(15|10|20)/.test(a.ticks), a.ticks);
   check("normal: live status", a.fresh.startsWith("Live, updated") && a.dot.includes("ok"), [a.fresh, a.dot]);
   check("normal: approach line has buses 1 2 3 in order, left to right", a.marks.join("") === "123" && a.markX[0] < a.markX[1] && a.markX[1] < a.markX[2], [a.marks, a.markX]);
   check("normal: map has stop + 2 buses with positions", a.pins === 3, a.pins);
   check("normal: map tiles load from OneMap (keyless)", a.tiles.length > 0 && a.tiles.every(u => u.startsWith("https://www.onemap.gov.sg/maps/tiles/Night/")), a.tiles.slice(0, 2));
   check("normal: no sideways scroll at 390 px", a.scrollW <= 390, a.scrollW);
+}
+{
+  const { a } = await run("midway", { shot: false });
+  check("route line: drawn for a bus in the middle of a long straight stretch", a.line === 1 && /· 32 stops away$/.test(a.heroSub), [a.line, a.heroSub]);
 }
 // 2. Unsorted reply: still the soonest first
 {
@@ -163,12 +183,24 @@ async function run(kind, { status = 200, shot = true, extra, hash = "", geo, den
     check("none: empty cards and line are hidden, the ring says it once", hid.join() === "none,none", hid);
   } });
 }
+{
+  const { a } = await run("none", { hours: "closed" });
+  check("not running: says so, with the next first bus", a.heroTime === "Not running" && /^First bus (at|tomorrow at) \d/.test(a.heroSub), [a.heroTime, a.heroSub]);
+}
 // 5. Empty list
 {
   const { a } = await run("empty", { shot: false });
   check("empty: hero None", a.heroTime === "None", a.heroTime);
 }
 // 6. Feed down
+{
+  await run("normal", { shot: false, extra: async ({ page, feed }) => {
+    feed.status = 500;
+    await page.reload({ waitUntil: "load" }); await wait(2500);
+    const k = await page.evaluate(() => [document.getElementById("heroLbl").textContent, document.getElementById("heroTime").textContent, document.getElementById("fresh").textContent, !!document.querySelector(".hero.old")]);
+    check("feed drops: the last times show greyed as Last known", k[0].startsWith("Last known") && /^\d+:\d\d$/.test(k[1]) && k[2].startsWith("Offline") && k[3], k);
+  } });
+}
 {
   const { a, errors, feedCalls } = await run("normal", { status: 500 });
   check("down: says it can't reach the feed", a.fresh.startsWith("Can't reach") && a.dot.includes("bad"), [a.fresh, a.dot]);
@@ -206,6 +238,20 @@ const meters = t => t.endsWith(" km") ? parseFloat(t) * 1000 : parseFloat(t);
     await page.type("#q", "dunman");
     const s = await readNear(page);
     check("nearby: search narrows to matching stops", s.rows.length > 0 && s.rows.length < 15 && s.rows.some(r => r.name === "Questa @ Dunman"), s.rows.slice(0, 3));
+    await page.evaluate(() => { const q = document.getElementById("q"); q.value = ""; }); await page.type("#q", "10"); await wait(600);
+    const hit = await page.evaluate(() => [...document.querySelectorAll("#busList a")].map(a => [a.getAttribute("href"), a.querySelector(".rt span").textContent]));
+    check("bus search: typing 10 finds bus 10 first, with your closest stop on it", hit[0] && hit[0][0] === "#bus/10" && /^Closest stop: Opp Tg Katong Girls' Sch, \d+ m$/.test(hit[0][1]), hit.slice(0, 2));
+    await page.click('#busList a[href="#bus/10"]'); await wait(700);
+    const rv = await page.evaluate(() => ({ name: document.getElementById("rName").textContent, n: document.querySelectorAll("#rList a").length, me: (document.querySelector("#rList a.me") || {}).href || "", y: (document.querySelector("#rList a.me") || document.body).getBoundingClientRect().top }));
+    check("route: bus 10 towards Kent Ridge, your stop marked closest and scrolled into view", rv.name === "To Kent Ridge Ter" && rv.n > 60 && rv.me.endsWith("#stop/82071/10") && rv.y > 80 && rv.y < 700, rv);
+    await page.click("#rDirs button:nth-child(2)"); await wait(300);
+    check("route: the switch shows the other direction", (await page.evaluate(() => document.getElementById("rName").textContent)) === "To Tampines Int", await page.evaluate(() => document.getElementById("rName").textContent));
+    await page.click("#rDirs button:nth-child(1)"); await wait(300);
+    await page.click('#rList a[href="#stop/82071/10"]'); await wait(800);
+    const rb = await page.evaluate(() => [location.hash, document.getElementById("back").getAttribute("href"), document.getElementById("plate").textContent]);
+    check("route: a stop opens bus 10's ring view there, with a way back to the route", rb[0] === "#stop/82071/10" && rb[1] === "#bus/10" && rb[2] === "10", rb);
+    await page.click("#back"); await wait(700);
+    check("route: back returns to the route", (await page.evaluate(() => location.hash)) === "#bus/10", await page.evaluate(() => location.hash));
   } });
   check("nearby: no script errors", errors.length === 0, errors);
   check("nearby: no bus feed calls while only the list is open", feedCalls === 0, feedCalls);
@@ -229,6 +275,8 @@ const meters = t => t.endsWith(" km") ? parseFloat(t) * 1000 : parseFloat(t);
     const r31 = s.rows.find(r => r.no === "31") || {};
     check("stop: bus 31 says where it goes and when", r31.dest === "To Toa Payoh Int" && /^3\s*min$/.test(r31.next) && /^then 1[34] · 2[67] min$/.test(r31.later), r31);
     check("stop: no sideways scroll at 390 px", s.scrollW <= 390, s.scrollW);
+    const oth = await page.evaluate(() => [...document.querySelectorAll("#otherList a")].map(a => a.innerText.replace(/\s+/g, " ").trim()));
+    check("stop: buses with no live times are listed under Other buses here", oth.length === 1 && /^43 .*No live times right now$/.test(oth[0]), oth);
     await page.click('#svcList a[href$="/31"]');
     await wait(400);
     const h = await readHead(page), t = await page.evaluate(() => document.getElementById("heroTime").textContent);
@@ -276,6 +324,9 @@ const meters = t => t.endsWith(" km") ? parseFloat(t) * 1000 : parseFloat(t);
     await page.evaluate(() => { location.hash = "#near"; }); await wait(500);
     let v = await savedRows();
     check("saved: both stops listed under Saved, in the order saved", v.rows.join(",") === "#stop/" + NEXT + ",#stop/82071" && !v.hint && v.box, v);
+    await wait(1500);
+    const etas = await page.evaluate(() => [...document.querySelectorAll("#savedList .etas")].map(e => [...e.querySelectorAll(".eta")].map(c => c.textContent)));
+    check("saved: each saved stop shows its next buses, soonest first", etas.length === 2 && /^313 min$/.test(etas[0][0]) && etas[0].length === 4 && /^104 min$/.test(etas[1][0]), etas);
     await page.reload({ waitUntil: "load" }); await wait(1200);
     v = await savedRows();
     check("saved: still there after the app is reopened", v.rows.join(",") === "#stop/" + NEXT + ",#stop/82071", v);
@@ -291,6 +342,24 @@ const meters = t => t.endsWith(" km") ? parseFloat(t) * 1000 : parseFloat(t);
     await page.evaluate(() => localStorage.clear());
   } });
   check("saved: no script errors", errors.length === 0, errors);
+}
+
+// 12. Offline: once opened, the app opens again with no connection at all, from the copy sw.js keeps.
+{
+  const srv = await serve(8766), context = await browser.createBrowserContext(), page = await context.newPage(), errors = [];
+  page.on("pageerror", e => errors.push(String(e)));
+  await page.goto("http://127.0.0.1:8766/index.html", { waitUntil: "load" });
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true)); await wait(1000);
+  srv.close(); srv.closeAllConnections();   // the connection is gone: nothing answers at that address now
+  await page.reload({ waitUntil: "load" }); await wait(1500);
+  const o = await page.evaluate(() => [document.getElementById("tName").textContent, document.getElementById("heroTime").textContent, !!navigator.serviceWorker.controller]);
+  check("offline: the app still opens with no connection", o[0] === "Opp Tg Katong Girls' Sch" && o[1] === "Offline" && o[2], o);
+  await page.evaluate(() => { location.hash = "#near"; }); await wait(800);
+  await page.type("#q", "10"); await wait(600);
+  const n = await page.evaluate(() => [document.querySelectorAll("#busList a").length, document.querySelectorAll("#nearList a").length]);
+  check("offline: stop and bus search still work", n[0] > 0 && n[1] > 0, n);
+  check("offline: no script errors", errors.length === 0, errors);
+  await context.close();
 }
 
 await browser.close();

@@ -237,6 +237,13 @@ html[data-nav=fade]::view-transition-new(root){animation:.2s ease-out both vt-fa
 .leaflet-control-attribution{background:#0a0c10b3!important;color:var(--mute)!important;font-size:10.5px;white-space:nowrap}
 .leaflet-control-attribution a{color:var(--soft)!important}
 </style>
+<style>
+.hours{display:flex;align-items:center;gap:8px;margin:14px 2px 0;color:var(--soft);font-size:13.5px}
+.hours svg{flex:none;width:16px;height:16px;color:var(--mute)}
+.hours.soon,.hours.soon svg{color:var(--warn)}
+.chip.lastbus{color:var(--warn);border-color:#e9b75f59;background:#e9b75f14}
+</style>
+<p class="hours num" id="hours" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span id="hoursT"></span></p>
 <div class="mapbox" id="mapbox" hidden><div id="map" role="img" aria-label="Map of the stop and the buses on their way"></div><button type="button" class="recenter" id="recenter">Recenter</button></div>
 <p class="mapnote num" id="mapnote"></p>
 
@@ -247,7 +254,7 @@ footer{margin-top:18px;color:var(--mute);font-size:13px;display:grid;gap:10px}
 </style>
 <footer>
   <label class="wake" id="wakeRow" hidden><input type="checkbox" id="wake"> Keep the screen on</label>
-  <p>Live times from LTA DataMall's Bus Arrival feed (the same data SG Buses uses), via <a href="https://github.com/cheeaun/arrivelah">arrivelah</a>. They refresh every 15 seconds while this is open. Times are LTA's estimates. "Live GPS" means the bus is tracked; "Scheduled" means it hasn't left yet. The ring closes as the next bus gets within 30 minutes.</p>
+  <p>Live times from LTA DataMall's Bus Arrival feed (the same data SG Buses uses), via <a href="https://github.com/cheeaun/arrivelah">arrivelah</a>. They refresh every 15 seconds while this is open. Times are LTA's estimates; first and last bus times and routes from <a href="https://github.com/cheeaun/busrouter-sg">busrouter.sg</a>. Without a connection the app still opens, with the timetable, stop search and the last known times (up to 10 minutes old, greyed). "Live GPS" means the bus is tracked; "Scheduled" means it hasn't left yet. The ring closes as the next bus gets within 30 minutes.</p>
 </footer>
 </main>
 </div>
@@ -281,6 +288,26 @@ footer{margin-top:18px;color:var(--mute);font-size:13px;display:grid;gap:10px}
 .next small{font-size:13px;color:var(--soft);letter-spacing:0;margin-left:3px;font-weight:400}
 .list.old .next,.list.old .later{color:var(--mute)}
 .list.old .pips{color:var(--mute)}
+.etas{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.rt .eta{display:inline-flex;align-items:center;gap:6px;padding:2px 8px 2px 2px;border-radius:9px;background:#ffffff0b;border:1px solid var(--line);color:var(--ink);font-size:13px;font-weight:500}
+.eta b{display:inline-grid;place-items:center;min-width:30px;padding:3px 6px;border-radius:7px;background:linear-gradient(145deg,#2c3759,#191f33);font-size:12.5px;font-weight:700;line-height:1.1}
+.rt .etas .msg,.rt .etas .more{color:var(--mute);font-size:12.5px;align-self:center}
+.etas.old .eta{color:var(--mute)}
+.row.dim .badge{background:#ffffff0b;color:var(--soft);font-weight:600}
+.row.dim .rt b{color:var(--soft)}
+.tag.near{background:#5fd38f24;color:var(--ok)}
+.seg{display:flex;gap:4px;margin-top:14px;padding:4px;border-radius:14px;background:#ffffff0b;border:1px solid var(--line)}
+.seg button{flex:1;min-width:0;min-height:40px;padding:0 8px;border:0;border-radius:10px;background:none;color:var(--soft);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg button[aria-pressed=true]{background:var(--card-hi);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-hi)}
+.stops{list-style:none;margin:10px 0 0;padding:0;position:relative}
+.stops::before{content:"";position:absolute;left:15px;top:30px;bottom:30px;width:2px;border-radius:1px;background:#ffffff24}
+.stop{position:relative;display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 8px 8px 0;color:var(--ink);text-decoration:none;border-radius:14px}
+.stop:active{background:#ffffff0b}
+.stop .pt{flex:none;width:32px;display:grid;place-items:center}
+.stop .pt i{width:11px;height:11px;border-radius:50%;background:var(--bg);border:2px solid var(--soft)}
+.stop.end .pt i{width:13px;height:13px;background:var(--soft)}
+.stop.me .pt i{width:13px;height:13px;background:var(--ok);border-color:var(--ok);box-shadow:0 0 0 5px #5fd38f2e}
+.plate.sm{width:auto;min-width:46px}
 @media (max-width:360px){.row{gap:10px;padding-left:12px}.badge{min-width:46px;height:38px;font-size:16px;padding:0 8px}.next{font-size:22px}.rt b{font-size:15px}}
 </style>
 
@@ -296,8 +323,9 @@ footer{margin-top:18px;color:var(--mute);font-size:13px;display:grid;gap:10px}
   </div>
 </header>
 <main class="wrap">
-  <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search stop name, road or number" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search bus stops"></label>
+  <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search stops or bus numbers" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search bus stops and bus numbers"></label>
   <section id="savedBox" aria-labelledby="savedCap"><p class="cap sec" id="savedCap">Saved</p><p class="note" id="savedNote">Tap the star on a stop to keep it here.</p><ul class="list" id="savedList"></ul></section>
+  <section id="busBox" aria-labelledby="busCap" hidden><p class="cap sec" id="busCap">Buses</p><ul class="list" id="busList"></ul></section>
   <p class="cap sec" id="nearCap">Nearby</p>
   <p class="note" id="nearNote"></p>
   <ul class="list" id="nearList"></ul>
@@ -320,6 +348,26 @@ footer{margin-top:18px;color:var(--mute);font-size:13px;display:grid;gap:10px}
   <button class="status" id="sStatus" type="button"><span class="dot" id="sDot"></span><span id="sFresh">Getting live times</span><span class="sr">. Tap to refresh.</span></button>
   <ul class="list" id="svcList"></ul>
   <p class="note" id="sNote"></p>
+  <section id="otherBox" aria-labelledby="otherCap" hidden><p class="cap sec" id="otherCap">Other buses here</p><ul class="list" id="otherList"></ul></section>
+</main>
+</div>
+
+<!-- View 4: one bus's route, found by searching its number. Tap a stop for that bus's ring view there. -->
+<div class="view" id="viewRoute" hidden>
+<header class="top">
+  <div class="wrap">
+    <a class="back" id="rBack" href="#near" aria-label="Back to search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <div class="plate num" id="rPlate" role="img" aria-label="Bus">-</div>
+    <div class="where">
+      <h1 id="rName">Bus route</h1>
+      <p id="rSub"></p>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="seg" id="rDirs" role="group" aria-label="Direction" hidden><button type="button" aria-pressed="true"></button><button type="button" aria-pressed="false"></button></div>
+  <p class="note" id="rNote"></p>
+  <ol class="stops" id="rList"></ol>
 </main>
 </div>
 
@@ -351,7 +399,7 @@ const $ = id => document.getElementById(id);
 const setText = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 
 // route: which view is showing. ctx: the stop and bus the ring view is about.
-let route = { view: "home" }, ctx = HOME, lastNear = "#near";
+let route = { view: "home" }, ctx = HOME, lastNear = "#near", ringBack = "";
 // The feed is fetched for one stop at a time: feedCode. Its data is dropped when the stop changes, so nothing passes for another stop's live times.
 let feedCode = null, inflight = null, services = [], buses = [], fetchedAt = 0, failing = false, busy = false, again = false, timer = 0;
 let map = null, stopPin = null, pins = [], fitted = false, lock = null, asking = false;
@@ -385,6 +433,79 @@ function loadStops() {
 const stopOf = code => (STOPS && STOPS.byCode[code]) || (code === HOME.stop.code ? HOME.stop : { code, lat: 0, lng: 0, name: "Stop " + code, road: "" });
 const placeName = code => STOPS && STOPS.byCode[code] ? STOPS.byCode[code].name : "";
 
+// Bus routes (services.json: each bus's stops in order, per direction), route shapes for the map (routes.json) and the first and
+// last bus at every stop (firstlast.json) come from data.busrouter.sg like stops.json, and load the first time they're needed.
+let SVC = null, svcLower = {}, FL = null, SHAPES = null;
+function lazy(name, keep) { let p = null; return () => p ||= fetch(name + ".json").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }).then(keep).catch(e => { p = null; throw e; }); }
+const loadServices = lazy("services", d => { SVC = d; svcLower = Object.fromEntries(Object.keys(d).map(k => [k.toLowerCase(), k])); return d; });
+const loadFirstLast = lazy("firstlast", d => { FL = d; return d; });
+const loadShapes = lazy("routes", d => { SHAPES = d; return d; });
+const svcKey = no => !SVC ? null : SVC[no] ? no : svcLower[String(no).toLowerCase()] || null;
+let dataAsked = false;
+function wantData() {
+  if (dataAsked) return;
+  dataAsked = true;
+  Promise.allSettled([loadStops(), loadServices(), loadFirstLast()]).then(() => { header(); render(); drawMap(); });
+}
+
+// First and last buses. firstlast.json lists, per stop, "10 0541 2340 0539 2341 0540 =": the weekday, Saturday and Sunday first and
+// last bus. "=" means as on weekdays, "-" no bus that day. A last bus after midnight belongs to the day before.
+// Public holidays run on Sunday times, which the app doesn't know about.
+const sgFmt = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Singapore", weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" });
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], DAYNAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+function sgNow(ms) { const p = {}; sgFmt.formatToParts(new Date(ms)).forEach(x => { p[x.type] = x.value; }); return { day: DAYS.indexOf(p.weekday), min: (+p.hour % 24) * 60 + +p.minute }; }
+const kindOf = day => day === 0 ? 2 : day === 6 ? 1 : 0;   // weekday, Saturday, Sunday
+const hhmm = t => /^\d{4}$/.test(t || "") ? +t.slice(0, 2) * 60 + +t.slice(2) : null;
+const fmtMin = m => clock(Date.UTC(2020, 0, 1, 0, ((m % 1440) + 1440) % 1440) - 8 * 3600000);
+// [first, last] in minutes from that day's midnight (the last can pass midnight), or null with no bus that day.
+function spanOf(t, k) {
+  const f = hhmm(t[1 + 2 * k] === "=" ? t[1] : t[1 + 2 * k]), l = hhmm(t[2 + 2 * k] === "=" ? t[2] : t[2 + 2 * k]);
+  return f == null || l == null ? null : [f, l < f ? l + 1440 : l];
+}
+function hoursRow(code, no) {
+  const rows = FL && FL[code] ? FL[code].map(x => x.split(" ")).filter(t => t[0].toLowerCase() === String(no).toLowerCase()) : [];
+  // An interchange lists a bus twice (departures and arrivals): the one with the earliest first bus is the one you board.
+  return rows.sort((a, b) => (hhmm(a[1]) ?? 9999) - (hhmm(b[1]) ?? 9999))[0] || null;
+}
+// Is this bus running at this stop now? If not, when is the next first bus? If so, is the last bus within 30 min? null if not listed.
+function timetable(code, no, ms) {
+  const t = hoursRow(code, no);
+  if (!t) return null;
+  const { day, min } = sgNow(ms), today = spanOf(t, kindOf(day)), yday = spanOf(t, kindOf((day + 6) % 7));
+  const inToday = !!today && min >= today[0] - 10 && min <= today[1] + 5, inYday = !!yday && min + 1440 <= yday[1] + 5;
+  const res = { day, today, running: inToday || inYday, lastAt: null, next: null };
+  if (res.running) { const last = inToday ? today[1] : yday[1] - 1440; if (last - min <= 30) res.lastAt = last; }
+  else if (today && min < today[0]) res.next = { min: today[0], days: 0 };
+  else for (let i = 1; i <= 7 && !res.next; i++) { const w = spanOf(t, kindOf((day + i) % 7)); if (w) res.next = { min: w[0], days: i }; }
+  return res;
+}
+const nextText = tt => !tt.next ? "" : (tt.next.days === 0 ? "at " : tt.next.days === 1 ? "tomorrow at " : "on " + DAYNAME[(tt.day + tt.next.days) % 7] + " at ") + fmtMin(tt.next.min);
+
+// How many stops the bus still has to call at before this one, from its GPS position and the order of stops on its route:
+// the bus is on the stretch between two stops nearest to it (within 500 m), before this stop.
+const flat = (p, o) => [(p.lng - o.lng) * 111320 * Math.cos(o.lat * Math.PI / 180), (p.lat - o.lat) * 110574];
+function segDist(p, a, b) { const [ax, ay] = flat(a, p), [bx, by] = flat(b, p), dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)) : 0; return Math.hypot(ax + t * dx, ay + t * dy); }
+function stopsAway(b, no, code) {
+  const key = svcKey(no);
+  if (!b || !key || !STOPS || !hasPos(b)) return null;
+  for (const r of SVC[key].routes) {
+    const i = r.indexOf(code);
+    if (i < 1) continue;
+    let best = Infinity, k = -1;
+    for (let j = 0; j < i; j++) { const a = STOPS.byCode[r[j]], c = STOPS.byCode[r[j + 1]]; if (!a || !c) continue; const d = segDist(b, a, c); if (d <= best) { best = d; k = j; } }
+    if (k >= 0 && best < 500) return i - k;
+  }
+  return null;
+}
+const away = n => n === 1 ? "1 stop away" : n + " stops away";
+// Where a bus goes from this stop: the last stop of the direction that calls here, or the route's name for a loop.
+function destOf(no, code) {
+  const key = svcKey(no), r = key && SVC[key].routes.find(x => x.includes(code));
+  if (!r) return "";
+  return r[0] === r[r.length - 1] ? (placeName(r[0]) || "") + " loop" : "To " + (placeName(r[r.length - 1]) || "stop " + r[r.length - 1]);
+}
+const CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 function pips(n, k) { const p = el("span", "pips " + (k || "")); p.setAttribute("aria-hidden", "true"); for (let i = 1; i <= 3; i++) p.append(el("i", i <= n ? "f" : "")); return p; }
 function loadEl(b, cls) { const L = LOAD[b.load]; if (!L) return null; const s = el("span", cls); s.append(pips(L[1], b.load), L[0]); return s; }
@@ -394,8 +515,8 @@ function chips(b) {
   return [loadEl(b, "chip"), TYPE[b.type] && el("span", "chip", TYPE[b.type]), el("span", "chip track" + (b.gps ? " live" : ""), b.gps ? "Live GPS" : "Scheduled")].filter(Boolean);
 }
 
-// "Double deck · Live GPS": if the card is too narrow it breaks between the two, never inside one.
-function deckAndGps(b) { const s = el("span", "x"), parts = [TYPE[b.type], b.gps ? "Live GPS" : "Scheduled"].filter(Boolean); parts.forEach((t, i) => { if (i) s.append(" · "); s.append(el("span", "", t)); }); return s; }
+// "Double deck · Live GPS" (or "· 7 stops away" once its place on the route is known): if the card is too narrow it breaks between the two, never inside one.
+function deckAndGps(b) { const n = stopsAway(b, ctx.bus, ctx.stop.code), s = el("span", "x"), parts = [TYPE[b.type], n ? away(n) : b.gps ? "Live GPS" : "Scheduled"].filter(Boolean); parts.forEach((t, i) => { if (i) s.append(" · "); s.append(el("span", "", t)); }); return s; }
 // A card's lines: arrival time, how full it is, then deck and tracking together.
 function details(b) {
   if (!b) return [el("span", "", failing ? "Waiting for the feed" : "No time yet")];
@@ -438,7 +559,8 @@ function header() {
   setText($("plate"), ctx.bus); $("plate").setAttribute("aria-label", "Bus " + ctx.bus);
   setText($("tName"), st.name);
   setText($("tSub"), ctx.home ? "To Kent Ridge · stop " + st.code : (dest ? "To " + dest + " · " : "") + "stop " + st.code);
-  $("back").hidden = !!ctx.home; $("back").href = "#stop/" + st.code;
+  $("back").hidden = !!ctx.home; $("back").href = ringBack || "#stop/" + st.code;
+  $("back").setAttribute("aria-label", (ringBack || "").startsWith("#bus/") ? "Back to the route" : "Back to the stop");
 }
 
 function renderRing(now) {
@@ -448,14 +570,20 @@ function renderRing(now) {
   // Times from an old reply, or from before the feed dropped, are greyed so they never pass for live.
   const old = !!fetchedAt && (stale || failing) && !!b1;
   parts.forEach(p => p.classList.toggle("old", old));
-  $("viewHome").classList.toggle("nobus", !b1 && (!!fetchedAt || failing));   // no bus: the ring says so once, no empty cards or line
+  const tt = timetable(ctx.stop.code, ctx.bus, now), closed = !b1 && !!tt && !tt.running;
+  $("viewHome").classList.toggle("nobus", !b1 && (!!fetchedAt || failing || closed));   // no bus: the ring says so once, no empty cards or line
 
   if (b1) {
     const lbl = b1.at - now <= DUE ? "Next bus" : "Next bus in";
     $("heroLbl").textContent = old ? "Last known: " + lbl.toLowerCase() : lbl;
     $("heroTime").textContent = countdown(b1, now);
-    const far = hasPos(b1) && hasPos(ctx.stop) ? " · " + km(ctx.stop, b1).toFixed(1) + " km from the stop" : "";
+    const n = stopsAway(b1, ctx.bus, ctx.stop.code), far = n ? " · " + away(n) : hasPos(b1) && hasPos(ctx.stop) ? " · " + km(ctx.stop, b1).toFixed(1) + " km from the stop" : "";
     $("heroSub").textContent = "Arrives about " + clock(b1.at) + far;
+  } else if (closed) {
+    // The timetable says this bus isn't running at this hour, and the feed has no times for it.
+    $("heroLbl").textContent = "Bus " + ctx.bus;
+    $("heroTime").textContent = "Not running";
+    $("heroSub").textContent = tt.next ? "First bus " + nextText(tt) : "No bus " + ctx.bus + " here this week";
   } else {
     // "None" only when the feed answered with no times for this bus; if it can't be reached, say so.
     $("heroLbl").textContent = "Next bus";
@@ -463,9 +591,16 @@ function renderRing(now) {
     $("heroSub").textContent = failing ? "Retrying every 8 s. Tap refresh to try now." : fetchedAt ? "No bus " + ctx.bus + " times right now" : "Getting live times";
   }
   const off = !b1 && failing;
-  setText($("heroSr"), b1 ? (old ? "Last known: " : "") + "Bus " + ctx.bus + " " + spoken(b1, now) + ", at about " + clock(b1.at) : $("heroLbl").textContent + ": " + $("heroTime").textContent + ". " + $("heroSub").textContent);
-  $("heroTime").className = "big num" + (long(b1) || (!b1 && (failing || fetchedAt)) ? " long" : "") + (off ? " off" : "") + (!b1 && !failing && !fetchedAt ? " wait" : "") + (jumpAt && now - jumpAt < 900 ? " jump" : "");
-  $("heroChips").replaceChildren(...chips(b1));
+  setText($("heroSr"), b1 ? (old ? "Last known: " : "") + "Bus " + ctx.bus + " " + spoken(b1, now) + ", at about " + clock(b1.at) + ($("heroSub").textContent.includes("stop") ? ", " + $("heroSub").textContent.split(" · ")[1] : "") : $("heroLbl").textContent + ": " + $("heroTime").textContent + ". " + $("heroSub").textContent);
+  $("heroTime").className = "big num" + (long(b1) || (!b1 && (failing || fetchedAt || closed)) ? " long" : "") + (off ? " off" : "") + (!b1 && !failing && !fetchedAt ? " wait" : "") + (jumpAt && now - jumpAt < 900 ? " jump" : "");
+  const lastBus = tt && tt.lastAt != null && b1 ? [el("span", "chip lastbus", "Last bus " + fmtMin(tt.lastAt))] : [];
+  $("heroChips").replaceChildren(...chips(b1), ...lastBus);
+  // Today's first and last bus at this stop, amber in the last half hour.
+  $("hours").hidden = !tt;
+  if (tt) {
+    setText($("hoursT"), tt.lastAt != null ? "Last bus at " + fmtMin(tt.lastAt) : !tt.today ? "No bus " + ctx.bus + " here today" : "Today: first bus " + fmtMin(tt.today[0]) + ", last bus " + fmtMin(tt.today[1]));
+    $("hours").classList.toggle("soon", tt.lastAt != null);
+  }
   drawRing(b1, now);
 
   $("t2").textContent = countdown(b2, now); $("t2").classList.toggle("long", long(b2)); $("t2").classList.toggle("none", !b2); $("m2").replaceChildren(...details(b2));
@@ -509,7 +644,30 @@ function renderStop(now) {
   rows.forEach((r, no) => { if (!seen.has(no)) { r.li.remove(); rows.delete(no); } });
   const age = now - fetchedAt;
   ul.classList.toggle("old", !!fetchedAt && (failing || age > STALE));
-  setText($("sNote"), !fetchedAt ? (failing ? "Can't reach the live feed. Retrying every 8 s." : "") : list.length ? "Only buses with live times are listed. Tap one for its ring view." : "No buses at this stop right now.");
+  const others = renderOthers(st, list, now);
+  setText($("sNote"), !fetchedAt ? (failing ? "Can't reach the live feed. Retrying every 8 s." : "") : list.length ? "Tap a bus for its ring view." : others ? "No live times at this stop right now." : "No buses at this stop right now.");
+}
+// Buses that call at this stop but have no live times: not running at this hour (with the next first bus), or no times yet.
+let otherKey = "";
+function renderOthers(st, live, now) {
+  const have = new Set(live.map(x => x.no.toLowerCase()));
+  const list = !fetchedAt || !FL || !FL[st.code] ? [] : [...new Set(FL[st.code].map(x => x.split(" ")[0]))].filter(no => !have.has(no.toLowerCase())).sort(byNo).map(no => {
+    const tt = timetable(st.code, no, now);
+    return { no, dest: destOf(no, st.code), say: !tt ? "No live times" : tt.running ? "No live times right now" : tt.next ? "Not running · first bus " + nextText(tt) : "Not running" };
+  });
+  const key = st.code + list.map(o => o.no + o.say + o.dest).join("|");
+  if (key !== otherKey) {
+    otherKey = key;
+    $("otherList").replaceChildren(...list.map(o => {
+      const li = el("li"), a = el("a", "row dim"), rt = el("span", "rt");
+      a.href = "#stop/" + st.code + "/" + encodeURIComponent(o.no);
+      rt.append(el("b", "", o.dest || "Bus " + o.no), el("span", "", o.say));
+      a.append(el("span", "badge num", o.no), rt); a.insertAdjacentHTML("beforeend", CHEV);
+      li.append(a); return li;
+    }));
+  }
+  $("otherBox").hidden = !list.length;
+  return list.length;
 }
 
 // The status pill: green "Live" only while the last good reply is fresh; older data turns amber, failures red.
@@ -530,6 +688,7 @@ function render() {
   const now = Date.now();
   if (route.view === "home" || route.view === "bus") renderRing(now);
   else if (route.view === "stop") renderStop(now);
+  else if (route.view === "near") paintSaved(now);
   status(now);
 }
 
@@ -569,25 +728,124 @@ function drawNear() {
   items = items.slice(0, q ? 30 : 15);
   setText($("nearSub"), q ? (here ? "Search results, closest first" : "Search results") : here ? "Closest to you" + (here.acc > 150 ? ", location is rough (" + dist(here.acc) + ")" : "") : "Closest to where you are");
   const msg = { finding: "Finding your location", denied: "Location is off for this app. Turn it on in Settings > Privacy & Security > Location Services > Safari Websites, or search above.", error: "Couldn't get your location. Tap the arrow to try again, or search above.", none: "This browser can't share its location. Search above." }[locState];
-  setText($("nearNote"), q && !items.length ? "No stops match \"" + $("q").value.trim() + "\"." : !q && !here ? msg || "" : "");
+  // A bus number ("10", "43e", "bus 10") also lists matching buses above the stops; each opens that bus's route.
+  const bq = q.replace(/^bus\s*/, ""), wantBus = /^\d{1,3}[a-z]{0,2}$/.test(bq);
+  if (wantBus && !SVC) loadServices().then(() => { if (route.view === "near") drawNear(); }, () => {});
+  const hits = wantBus && SVC ? busesLike(bq) : [];
+  $("busBox").hidden = !hits.length;
+  $("busList").replaceChildren(...hits.map(busRow));
+  setText($("nearNote"), q && !items.length ? (hits.length ? "" : "No stops or buses match \"" + $("q").value.trim() + "\".") : !q && !here ? msg || "" : "");
   $("nearList").replaceChildren(...items.map(i => stopLink(i, true)));
   // Saved stops sit above the nearest ones; a search shows only its results.
   $("savedBox").hidden = !!q;
   setText($("nearCap"), q ? "Results" : "Nearby");
   if (!q) {
-    $("savedList").replaceChildren(...saved.map(c => { const s = STOPS.byCode[c] || { code: c, lat: 0, lng: 0, name: "Stop " + c, road: "" }; return stopLink({ s, d: here && hasPos(s) ? km(here, s) * 1000 : null }); }));
+    savedEls.clear();
+    $("savedList").replaceChildren(...saved.map(c => { const s = STOPS.byCode[c] || { code: c, lat: 0, lng: 0, name: "Stop " + c, road: "" }; return stopLink({ s, d: here && hasPos(s) ? km(here, s) * 1000 : null }, false, true); }));
     $("savedNote").hidden = saved.length > 0;
+    paintSaved(Date.now());
   }
 }
-function stopLink({ s, d }, marks) {
+function busesLike(bq) {
+  const keys = Object.keys(SVC), exact = keys.filter(k => k.toLowerCase() === bq);
+  return [...exact, ...keys.filter(k => k.toLowerCase().startsWith(bq) && !exact.includes(k)).sort(byNo)].slice(0, 5);
+}
+function busRow(key) {
+  const sv = SVC[key], li = el("li"), a = el("a", "row"), rt = el("span", "rt");
+  let sub = sv.routes.length > 1 ? "Both directions, " + sv.routes[0].length + " stops" : sv.routes[0].length + " stops";
+  if (here && STOPS) {
+    let best = null, bd = Infinity;
+    sv.routes.forEach(r => r.forEach(c => { const p = STOPS.byCode[c]; if (p) { const m = km(here, p) * 1000; if (m < bd) { bd = m; best = p; } } }));
+    if (best) sub = "Closest stop: " + best.name + ", " + dist(bd);
+  }
+  a.href = "#bus/" + encodeURIComponent(key);
+  rt.append(el("b", "", sv.name), el("span", "num", sub));
+  a.append(el("span", "badge num", key), rt); a.insertAdjacentHTML("beforeend", CHEV);
+  li.append(a); return li;
+}
+
+// Saved stops show their next buses. While the Nearby list is open, each saved stop is fetched in turn, every 30 s.
+const savedTimes = new Map(), savedEls = new Map();
+let savedTimer = 0, savedBusy = false;
+async function pollSaved() {
+  clearTimeout(savedTimer);
+  if (route.view !== "near" || document.hidden || !saved.length || savedBusy) return;
+  savedBusy = true;
+  try {
+    for (const code of saved.slice(0, 8)) {
+      if (route.view !== "near") break;
+      const ctl = new AbortController(), cut = setTimeout(() => ctl.abort(), 8000);
+      try { const d = await getFeed(code, ctl.signal), at = Date.now(); savedTimes.set(code, { at, services: d.services.filter(Boolean) }); keepReply(code, at, d.services.filter(Boolean)); }
+      catch (e) { const had = savedTimes.get(code) || keptReply(code); savedTimes.set(code, { ...(had || {}), failed: true }); }
+      finally { clearTimeout(cut); }
+      paintSaved(Date.now());
+    }
+  } finally { savedBusy = false; }
+  if (route.view === "near" && !document.hidden) savedTimer = setTimeout(pollSaved, 30000);
+}
+// The next buses at each saved stop, soonest first: up to four, then "+2 more". Greyed once the times are over 90 s old.
+function paintSaved(now) {
+  savedEls.forEach((e, code) => {
+    const got = savedTimes.get(code);
+    let kids;
+    if (!got || !got.services) kids = [el("span", "msg", got && got.failed ? "Can't get live times" : "Getting live times")];
+    else {
+      const next = got.services.map(x => ({ no: String(x.no), b: alive(bussesOf(x), now)[0] })).filter(x => x.b).sort((a, b) => a.b.at - b.b.at);
+      kids = next.slice(0, 4).map(x => { const c = el("span", "eta num"), t = mins(x.b, now); c.append(el("b", "", x.no), t === "Now" ? "Now" : t + " min"); return c; });
+      if (next.length > 4) kids.push(el("span", "more", "+" + (next.length - 4) + " more"));
+      if (!next.length) kids = [el("span", "msg", "No buses right now")];
+    }
+    const old = !!got && !!got.at && now - got.at > 90000, key = kids.map(k => k.textContent).join("|") + old;
+    if (e.dataset.key !== key) { e.dataset.key = key; e.classList.toggle("old", old); e.replaceChildren(...kids); }
+  });
+}
+function stopLink({ s, d }, marks, live) {
   const li = el("li"), a = el("a", "row"), rt = el("span", "rt"), rd = el("span", "rd"), name = el("b", "", s.name), sub = el("span", "num", (s.road ? s.road + " · " : "") + s.code);
   a.href = "#stop/" + s.code;
   if (marks && s.code === HOME.stop.code) sub.prepend(el("span", "tag", "Your stop"));
   if (marks && saved.includes(s.code)) name.insertAdjacentHTML("beforeend", '<svg class="mini" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="saved"><path d="M12 3.6l2.6 5.3 5.8.85-4.2 4.1 1 5.8L12 16.9l-5.2 2.75 1-5.8-4.2-4.1 5.8-.85z"/></svg>');
   rt.append(name, sub);
+  if (live) { const e = el("span", "etas"); e.dataset.key = ""; rt.append(e); savedEls.set(s.code, e); }
   if (here && d != null) { rd.append(el("b", "num", dist(d))); if (d < 3000) rd.append(el("small", "num", Math.max(1, Math.round(d / 80)) + " min walk")); }
-  a.append(rt, rd); a.insertAdjacentHTML("beforeend", '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>');
+  a.append(rt, rd); a.insertAdjacentHTML("beforeend", CHEV);
   li.append(a); return li;
+}
+
+// A bus's route: its stops in order for one direction, with a switch for the other. The stop closest to you is marked and
+// scrolled into view. Tap a stop for that bus's ring view there.
+const dirOf = {};
+let routeScroll = false;
+function renderRoute() {
+  const no = route.bus, key = svcKey(no);
+  setText($("rPlate"), key || no); $("rPlate").setAttribute("aria-label", "Bus " + (key || no));
+  const empty = note => { setText($("rName"), "Bus " + no); setText($("rSub"), ""); setText($("rNote"), note); $("rList").replaceChildren(); $("rDirs").hidden = true; };
+  if (!SVC || !STOPS) {
+    empty("Loading the route");
+    Promise.all([loadServices(), loadStops()]).then(() => { if (route.view === "route") renderRoute(); }, () => { if (route.view === "route") setText($("rNote"), "Couldn't load the route. Check your connection and try again."); });
+    return;
+  }
+  if (!key) return empty("There's no bus " + no + " in the route list.");
+  const sv = SVC[key], name = c => placeName(c) || "Stop " + c;
+  if (dirOf[key] == null) dirOf[key] = here ? sv.routes.map((r, i) => [i, Math.min(...r.map(c => STOPS.byCode[c] ? km(here, STOPS.byCode[c]) : 1e9))]).sort((a, b) => a[1] - b[1])[0][0] : 0;
+  const d = Math.min(dirOf[key], sv.routes.length - 1), r = sv.routes[d], loop = r[0] === r[r.length - 1];
+  setText($("rName"), loop ? name(r[0]) + " loop" : "To " + name(r[r.length - 1]));
+  setText($("rSub"), r.length + " stops · from " + name(r[0]));
+  $("rDirs").hidden = sv.routes.length < 2;
+  [...$("rDirs").children].forEach((b, i) => { const rr = sv.routes[i]; b.hidden = !rr; if (rr) { setText(b, "To " + name(rr[rr.length - 1])); b.setAttribute("aria-pressed", String(i === d)); } });
+  let near = -1, nd = Infinity;
+  if (here) r.forEach((c, i) => { const p = STOPS.byCode[c]; if (p) { const m = km(here, p) * 1000; if (m < nd) { nd = m; near = i; } } });
+  $("rList").replaceChildren(...r.map((c, i) => {
+    const st = STOPS.byCode[c] || { code: c, name: "Stop " + c, road: "" }, li = el("li"), a = el("a", "stop" + (i === 0 || i === r.length - 1 ? " end" : "") + (i === near ? " me" : "")), rt = el("span", "rt"), sub = el("span", "num", (st.road ? st.road + " · " : "") + c), pt = el("span", "pt");
+    a.href = "#stop/" + c + "/" + encodeURIComponent(key);
+    if (c === HOME.stop.code) sub.prepend(el("span", "tag", "Your stop"));
+    if (i === near) sub.prepend(el("span", "tag near", "Closest, " + dist(nd)));
+    pt.append(el("i")); rt.append(el("b", "", st.name), sub);
+    a.append(pt, rt); a.insertAdjacentHTML("beforeend", CHEV);
+    li.append(a); return li;
+  }));
+  setText($("rNote"), "");
+  if (routeScroll && near > 2) { const row = $("rList").children[near]; sc.scrollTop += row.getBoundingClientRect().top - sc.getBoundingClientRect().top - 180; }
+  routeScroll = false;
 }
 
 function drawMap() {
@@ -596,8 +854,37 @@ function drawMap() {
   pins.forEach(p => p.remove());
   pins = list.map((b, i) => hasPos(b) && L.marker([b.lat, b.lng], { keyboard: false, zIndexOffset: 100 - i, icon: L.divIcon({ className: "", html: '<div class="pin b' + (i + 1) + '">' + (i + 1) + "</div>", iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(map)).filter(Boolean);
   const b1 = list[0];
+  if (SVC && SHAPES) drawLine(list); else if (SVC && list.some(hasPos)) loadShapes().then(() => drawMap(), () => {});
   $("mapnote").textContent = b1 && !hasPos(b1) ? "Bus 1 has no position yet, so it may not have left the interchange" : "";
   if (!fitted && list.some(hasPos)) { fit(); fitted = true; }
+}
+
+// The road from the farthest bus shown to the stop, from the route's shape (routes.json, an encoded polyline per direction).
+let line = null;
+const shapes = {};
+function decode(str) {
+  const out = []; let i = 0, lat = 0, lng = 0;
+  while (i < str.length) {
+    for (const which of [0, 1]) { let sh = 0, v = 0, b; do { b = str.charCodeAt(i++) - 63; v |= (b & 31) << sh; sh += 5; } while (b >= 32); const dv = v & 1 ? ~(v >> 1) : v >> 1; if (which) lng += dv; else lat += dv; }
+    out.push([lat / 1e5, lng / 1e5]);
+  }
+  return out;
+}
+// The shapes are simplified (bus 10's 74 stops have 120 points, some 1.7 km apart), so places are matched to the road
+// between two points, never to the nearest point. Returns the stretch (from point k to k + 1) nearest to p, and how far off it is.
+function nearestSeg(pts, p, to) { let best = Infinity, k = 0; for (let i = 0; i < to; i++) { const d = segDist(p, { lat: pts[i][0], lng: pts[i][1] }, { lat: pts[i + 1][0], lng: pts[i + 1][1] }); if (d <= best) { best = d; k = i; } } return [k, best]; }
+function drawLine(list) {
+  if (line) { line.remove(); line = null; }
+  const key = svcKey(ctx.bus), st = ctx.stop, far = list.slice(0, 3).filter(hasPos).pop();
+  if (!map || !far || !key || !SHAPES[key] || !hasPos(st)) return;
+  const d = SVC[key].routes.findIndex(r => r.includes(st.code));
+  if (d < 0 || !SHAPES[key][d]) return;
+  const pts = shapes[key + "/" + d] ||= decode(SHAPES[key][d]);
+  if (pts.length < 2) return;
+  const [iS] = nearestSeg(pts, st, pts.length - 1), [iB, off] = nearestSeg(pts, far, iS + 1);
+  if (off > 500) return;   // the bus isn't on this route's road (a detour, or a bad GPS fix)
+  const old = !!fetchedAt && (failing || Date.now() - fetchedAt > STALE);
+  line = L.polyline([[far.lat, far.lng], ...pts.slice(iB + 1, iS + 1), [st.lat, st.lng]], { color: old ? "#959cad" : "#8ea6ff", weight: 4, opacity: .65, lineCap: "round", lineJoin: "round", interactive: false }).addTo(map);
 }
 
 function fit() {
@@ -612,9 +899,24 @@ function fit() {
 function placeStop() {
   if (!map) return;
   pins.forEach(p => p.remove()); pins = [];
+  if (line) { line.remove(); line = null; }
   const st = ctx.stop;
   if (hasPos(st)) stopPin.setLatLng([st.lat, st.lng]);
   stopPin.setIcon(L.divIcon({ className: "", html: '<div class="pin stop">' + (ctx.home ? "Your stop" : "This stop") + "</div>", iconSize: [90, 34], iconAnchor: [45, 34] }));
+}
+
+// The last good reply for the last few stops is kept on the phone. If the feed can't be reached (no signal, or opening
+// the app offline), times from up to 10 minutes ago show, greyed as "Last known", instead of nothing.
+const KEEP = "bus10.last", KEEP_FOR = 600000;
+function keepReply(code, at, svcs) {
+  try {
+    const k = JSON.parse(localStorage.getItem(KEEP) || "{}");
+    k[code] = { at, services: svcs };
+    localStorage.setItem(KEEP, JSON.stringify(Object.fromEntries(Object.entries(k).sort((a, b) => b[1].at - a[1].at).slice(0, 10))));
+  } catch (e) {}
+}
+function keptReply(code) {
+  try { const r = JSON.parse(localStorage.getItem(KEEP) || "{}")[code]; return r && Array.isArray(r.services) && Date.now() - r.at < KEEP_FOR ? r : null; } catch (e) { return null; }
 }
 
 async function getFeed(code, signal) {
@@ -649,25 +951,32 @@ async function poll() {
     if (want === feedCode) {
       const before = buses[0] && buses[0].at;
       services = d.services.filter(Boolean); pick(); fetchedAt = Date.now(); failing = false;
+      keepReply(want, fetchedAt, services);
       const moved = before && buses[0] ? Math.abs(buses[0].at - before) : 0;
       if (moved >= 30000 && moved < 240000) jumpAt = Date.now();   // the estimate moved by 30 s or more: highlight the time briefly (a bigger change is a different bus)
     }
   } catch (e) {
-    if (want === feedCode) failing = true;
+    if (want === feedCode) {
+      failing = true;
+      const k = !fetchedAt && keptReply(want);
+      if (k) { services = k.services; pick(); fetchedAt = k.at; }
+    }
   } finally {
     clearTimeout(cut); busy = false; inflight = null; if (asked) { asked = false; setTimeout(() => { if (!asked) spin(false); }, Math.max(0, 600 - (Date.now() - askedAt))); }   // spin at least 0.6 s, so a tap visibly does something
   }
   if (again || want !== feedCode) { again = false; return poll(); }
+  wantData();
   try { header(); render(); drawMap(); } finally {
     clearTimeout(timer);
     if (!document.hidden && feedCode) timer = setTimeout(poll, failing ? RETRY : POLL);
   }
 }
 
-// Views follow the address: "" is bus 10, "#near" the nearby list, "#stop/82071" a stop, "#stop/82071/10" a bus at a stop.
+// Views follow the address: "" is bus 10, "#near" the nearby list, "#stop/82071" a stop, "#stop/82071/10" a bus at a stop,
+// "#bus/10" bus 10's route.
 function parseRoute() {
-  const h = decodeURIComponent(location.hash.replace(/^#\/?/, "")), m = h.match(/^stop\/(\d{5})(?:\/([0-9A-Za-z]{1,5}))?$/);
-  return h === "near" ? { view: "near" } : m ? { view: m[2] ? "bus" : "stop", code: m[1], bus: m[2] } : { view: "home" };
+  const h = decodeURIComponent(location.hash.replace(/^#\/?/, "")), m = h.match(/^stop\/(\d{5})(?:\/([0-9A-Za-z]{1,5}))?$/), b = h.match(/^bus\/([0-9A-Za-z]{1,5})$/);
+  return h === "near" ? { view: "near" } : b ? { view: "route", bus: b[1] } : m ? { view: m[2] ? "bus" : "stop", code: m[1], bus: m[2] } : { view: "home" };
 }
 // trail: the screens visited in this session, so Back can step back instead of piling up history. memo: scroll position per screen.
 const trail = [], memo = {}, sc = $("scroller");
@@ -679,30 +988,34 @@ function go() {
   onScreen = hash;
   route = parseRoute();
   const ring = route.view === "home" || route.view === "bus";
-  $("viewHome").hidden = !ring; $("viewNear").hidden = route.view !== "near"; $("viewStop").hidden = route.view !== "stop";
+  $("viewHome").hidden = !ring; $("viewNear").hidden = route.view !== "near"; $("viewStop").hidden = route.view !== "stop"; $("viewRoute").hidden = route.view !== "route";
+  // A bus opened from its route goes back to the route; otherwise back to its stop.
+  const from = trail[trail.length - 2];
+  if (route.view === "bus") ringBack = from && from.startsWith("#bus/") ? from : "#stop/" + route.code;
   const nearTab = route.view !== "home";
   if (nearTab) lastNear = location.hash || "#near";
   [[$("tabHome"), !nearTab], [$("tabNear"), nearTab]].forEach(([t, on]) => on ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current"));
 
   if (route.view !== "home" && !STOPS) loadStops().then(() => { if (route.view === "bus") ctx = { stop: stopOf(route.code), bus: route.bus }; placeStop(); fit(); header(); render(); if (route.view === "near") drawNear(); }, () => {});
-  const code = route.view === "home" ? HOME.stop.code : route.view === "near" ? null : route.code;
+  const code = route.view === "home" ? HOME.stop.code : route.view === "near" || route.view === "route" ? null : route.code;
   if (code !== feedCode) { feedCode = code; services = []; buses = []; fetchedAt = 0; failing = false; rows.forEach(r => r.li.remove()); rows.clear(); }
   if (ring) {
     const next = route.view === "home" ? HOME : { stop: stopOf(route.code), bus: route.bus };
-    if (next.stop.code !== ctx.stop.code || next.bus !== ctx.bus) { ctx = next; fitted = false; pick(); placeStop(); }
+    if (next.stop.code !== ctx.stop.code || next.bus !== ctx.bus || !next.home !== !ctx.home) { ctx = next; fitted = false; pick(); placeStop(); }
     if (map) { map.invalidateSize(); if (!fitted) fit(); }
     header();
   }
   // Location is asked for the first time Nearby opens; after that the list keeps its place until the arrow is tapped.
-  if (route.view === "near") { if (locState === "idle") locate(); else drawNear(); }
+  if (route.view === "near") { if (locState === "idle") locate(); else drawNear(); pollSaved(); } else clearTimeout(savedTimer);
   drawStar();
   render(); drawMap();
   sc.scrollTop = (popped || keep) && memo[hash] != null ? memo[hash] : 0;   // back or a tab switch returns to the same place; a new screen starts at the top
+  if (route.view === "route") { routeScroll = !((popped || keep) && memo[hash] != null); renderRoute(); }
   keep = false;
   sc.classList.toggle("scrolled", sc.scrollTop > 4);
   poll();
 }
-const depth = r => ({ home: 0, near: 1, stop: 2, bus: 3 })[r.view];
+const depth = r => ({ home: 0, near: 1, stop: 2, route: 2, bus: 3 })[r.view];
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 function navigate() {
   const next = parseRoute(), cur = route;
@@ -773,17 +1086,20 @@ $("star").addEventListener("click", () => { toggleSaved(); const b = $("star"); 
 const toTop = e => { e.preventDefault(); sc.scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" }); };
 $("tabNear").addEventListener("click", e => { if (route.view === "near") return toTop(e); keep = route.view === "home"; if (route.view === "home" && lastNear !== "#near") { e.preventDefault(); location.hash = lastNear; } });
 $("tabHome").addEventListener("click", e => { if (route.view === "home" && ctx.home) return toTop(e); keep = true; });
+[...$("rDirs").children].forEach((b, i) => b.addEventListener("click", () => { const key = svcKey(route.bus); if (key) { dirOf[key] = i; sc.scrollTop = 0; routeScroll = true; renderRoute(); } }));
 addEventListener("hashchange", navigate);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { clearTimeout(timer); return; }
-  poll();
+  if (document.hidden) { clearTimeout(timer); clearTimeout(savedTimer); return; }
+  poll(); pollSaved();
   if ($("wake").checked) keepAwake(true);
 });
-addEventListener("online", poll);
+addEventListener("online", () => { poll(); pollSaved(); });
 addEventListener("pageshow", e => { if (e.persisted) poll(); });
 setInterval(render, 1000);
 go();
 loadMap();
+// Offline: sw.js keeps a copy of the app and its data files, so it opens without a connection (see sw.js).
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
 </script>
 </body>

@@ -11,16 +11,16 @@ export const LEAF = path.join(HERE, "node_modules", "leaflet", "dist") + "/";
 export const PORT = 8765;
 export const APP = `http://127.0.0.1:${PORT}/index.html`;
 
-const TYPES = { ".html": "text/html", ".png": "image/png", ".webmanifest": "application/manifest+json", ".js": "text/javascript", ".css": "text/css" };
+const TYPES = { ".html": "text/html", ".png": "image/png", ".webmanifest": "application/manifest+json", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
 
-export function serve() {
+export function serve(port = PORT) {
   const server = http.createServer((req, res) => {
     const file = path.join(ROOT, decodeURIComponent(new URL(req.url, APP).pathname));
     if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
     fs.createReadStream(file).pipe(res);
   });
-  return new Promise(ok => server.listen(PORT, "127.0.0.1", () => ok(server)));
+  return new Promise(ok => server.listen(port, "127.0.0.1", () => ok(server)));
 }
 
 // Set CHROME=/path/to/chrome to use a system browser instead of puppeteer's own.
