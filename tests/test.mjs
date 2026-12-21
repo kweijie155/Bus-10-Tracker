@@ -137,8 +137,8 @@ async function run(kind, { status = 200, shot = true, extra, hash = "", geo, den
     // Home Screen app on iPhone laid out 62 px shorter than the screen: the tabs must still sit on the real bottom
     await page.evaluate(() => { Object.defineProperty(navigator, "standalone", { get: () => true, configurable: true }); Object.defineProperty(screen, "height", { get: () => 844, configurable: true }); Object.defineProperty(screen, "width", { get: () => 390, configurable: true }); });
     await page.setViewport({ width: 390, height: 782, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await wait(300);
-    const gapFix = await page.evaluate(() => [document.querySelector(".tabs").getBoundingClientRect().bottom, document.querySelector(".app").getBoundingClientRect().bottom]);
-    check("Home Screen app: no empty space under the tabs when the page is laid out short", gapFix[0] === 844 && gapFix[1] === 844, gapFix);
+    const gapFix = await page.evaluate(() => [document.documentElement.className, document.body.getBoundingClientRect().height, getComputedStyle(document.querySelector(".tabs")).paddingBottom, document.querySelector(".tabs").getBoundingClientRect().bottom]);
+    check("Home Screen app: page sized with 100vh, and no home bar room under the tabs while the page is short", /standalone/.test(gapFix[0]) && /short/.test(gapFix[0]) && gapFix[2] === "4px" && gapFix[3] === 782, gapFix);
     await page.evaluate(() => { Object.defineProperty(navigator, "standalone", { get: () => false, configurable: true }); });
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await wait(300);
     check("in the browser the tabs stay at the bottom as before", await page.evaluate(() => document.querySelector(".tabs").getBoundingClientRect().bottom) === 844, null);
@@ -359,9 +359,11 @@ const meters = t => t.endsWith(" km") ? parseFloat(t) * 1000 : parseFloat(t);
   await page.goto("http://127.0.0.1:8766/index.html", { waitUntil: "load" });
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true)); await wait(1000);
   srv.close(); srv.closeAllConnections();   // the connection is gone: nothing answers at that address now
+  await page.setOfflineMode(true);           // and no internet either, so the real bus feed can't answer
   await page.reload({ waitUntil: "load" }); await wait(1500);
-  const o = await page.evaluate(() => [document.getElementById("tName").textContent, document.getElementById("heroTime").textContent, !!navigator.serviceWorker.controller]);
-  check("offline: the app still opens with no connection", o[0] === "Opp Tg Katong Girls' Sch" && o[1] === "Offline" && o[2], o);
+  const o = await page.evaluate(() => [document.getElementById("tName").textContent, document.getElementById("heroTime").textContent, !!navigator.serviceWorker.controller, document.getElementById("heroLbl").textContent]);
+  // "Offline", or the kept times greyed as "Last known" when the real feed answered before the server went away
+  check("offline: the app still opens with no connection", o[0] === "Opp Tg Katong Girls' Sch" && (o[1] === "Offline" || /^Last known/.test(o[3])) && o[2], o);
   await page.evaluate(() => { location.hash = "#near"; }); await wait(800);
   await page.type("#q", "10"); await wait(600);
   const n = await page.evaluate(() => [document.querySelectorAll("#busList a").length, document.querySelectorAll("#nearList a").length]);

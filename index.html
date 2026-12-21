@@ -9,7 +9,8 @@
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- "black", not "black-translucent": with the see-through status bar, iOS 26 Home Screen apps leave an empty band under the page that nothing can draw in -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Bus 10">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-180.png">
@@ -28,17 +29,19 @@
 }
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+/* iPhone Home Screen app (iOS 26 bug): the page can start one status bar shorter than the screen, leaving a band under the tabs that nothing can draw in. Sizing the page with 100vh makes iOS grow it to the full screen. */
+@media (display-mode:standalone){html,body{height:100vh}}
+html.standalone,html.standalone body{height:100vh}
 html{background:var(--bg);color:var(--ink)}
 body{font:16px/1.45 system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,Inter,sans-serif;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 /* The page scrolls inside this full-screen panel, not the window. The panel reaches 40 px past the right edge of the
    screen, so the phone draws its scroll bar off-screen where it can't be seen; browsers that allow it hide it outright too. */
-/* --gap: iPhone Home Screen apps can lay the page out shorter than the screen, which left empty space under the tabs; fitScreen() measures it */
-.app{position:fixed;inset:0;bottom:calc(-1 * var(--gap, 0px));overflow:hidden}
+.app{position:fixed;inset:0;overflow:hidden}
 .scroller{position:absolute;top:0;bottom:0;left:0;right:-40px;padding-right:40px;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;scrollbar-width:none;isolation:isolate}
 .scroller::-webkit-scrollbar{display:none;width:0;height:0;background:transparent}
 /* A soft glow behind the ring, like a night sky over the stop. */
 .scroller::before{content:"";position:absolute;left:0;right:40px;top:0;height:680px;z-index:-1;pointer-events:none;background:radial-gradient(60% 42% at 50% 36%,#8ea6ff1f,transparent 72%),radial-gradient(120% 50% at 50% 0,#1a2134,transparent 75%)}
-.view{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.view{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 ::selection{background:#8ea6ff40}
 p{margin:0}
@@ -375,9 +378,11 @@ footer{margin-top:18px;color:var(--mute);font-size:13px;display:grid;gap:10px}
 </div></div>
 
 <style>
-.tabs{position:fixed;left:0;right:0;bottom:calc(-1 * var(--gap, 0px));z-index:1000;display:flex;justify-content:center;gap:6px;padding:6px max(16px,env(safe-area-inset-right)) calc(6px + min(env(safe-area-inset-bottom), 34px)) max(16px,env(safe-area-inset-left));background:#0a0c10e0;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line)}
-.tab{flex:1;max-width:180px;display:grid;justify-items:center;gap:2px;padding:6px 0 4px;border-radius:14px;color:var(--mute);text-decoration:none;font-size:11.5px;font-weight:600}
-.tab svg{width:25px;height:25px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:1000;display:flex;justify-content:center;gap:6px;padding:2px max(16px,env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom) - 24px) max(16px,env(safe-area-inset-left));background:#0a0c10e0;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+/* if the page still stops short of the screen, the home bar is already in the band below, so the tabs need no room for it */
+html.short .tabs{padding-bottom:4px}
+.tab{flex:1;max-width:180px;display:grid;justify-items:center;gap:1px;padding:3px 0 1px;border-radius:14px;color:var(--mute);text-decoration:none;font-size:11px;font-weight:600}
+.tab svg{width:23px;height:23px}
 .tab[aria-current=page]{color:var(--ink)}
 .tab[aria-current=page] svg{color:var(--c1)}
 </style>
@@ -1096,15 +1101,17 @@ document.addEventListener("visibilitychange", () => {
 });
 addEventListener("online", () => { poll(); pollSaved(); });
 addEventListener("pageshow", e => { if (e.persisted) poll(); });
-// Home Screen app on iPhone: if the page is laid out shorter than the screen, stretch the app and tabs down to the real bottom.
+// Home Screen app on iPhone: mark it so the CSS sizes the page with 100vh, and note when the page still stops short of the screen.
 function fitScreen() {
   const app = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   const full = innerWidth < innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-  const gap = app && full - innerHeight > 1 && full - innerHeight < 120 ? full - innerHeight : 0;
-  document.documentElement.style.setProperty("--gap", gap + "px");
+  const gap = full - innerHeight;
+  document.documentElement.classList.toggle("standalone", !!app);
+  document.documentElement.classList.toggle("short", !!app && gap > 1 && gap < 120);
 }
 fitScreen();
 addEventListener("resize", fitScreen);
+if (window.visualViewport) visualViewport.addEventListener("resize", fitScreen);
 addEventListener("orientationchange", () => setTimeout(fitScreen, 300));
 addEventListener("pageshow", fitScreen);
 setInterval(render, 1000);
