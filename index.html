@@ -136,6 +136,8 @@ html[data-nav=fade]::view-transition-new(root){animation:.2s ease-out both vt-fa
 .hero .lbl{color:var(--soft);font-size:15px;font-weight:500}
 .big{font-family:var(--nums);font-size:clamp(50px,17vw,74px);line-height:1;font-weight:500;letter-spacing:-.03em;color:var(--ink);transition:color .3s}
 .big.long{font-size:clamp(34px,11vw,46px)}
+/* Phone turned sideways: size the ring by the screen's height so the countdown stays in view above the tabs. */
+@media (orientation:landscape) and (max-height:500px){.ring{width:min(46vh,210px)}.big{font-size:52px}.big.long{font-size:34px}}
 .big.jump{animation:jump .9s ease-out}
 @keyframes jump{0%{color:var(--c1);text-shadow:0 0 24px #8ea6ff99}}
 .big.wait{color:var(--mute)}
@@ -626,7 +628,8 @@ async function getFeed(code, signal) {
 // The refresh icon spins only when you ask for a refresh, not on every automatic one.
 let asked = false;
 const spin = on => { $("refresh").classList.toggle("spin", on); ["status", "sStatus"].forEach(id => $(id).classList.toggle("busy", on)); };
-function refreshNow() { asked = true; spin(true); poll(); }
+let askedAt = 0;
+function refreshNow() { asked = true; askedAt = Date.now(); spin(true); poll(); }
 
 // One request at a time, with 8 s for all of it (body included), so a reply that stalls halfway can't stop the polling.
 // A reply for a stop that is no longer on screen is dropped, and the stop on screen is asked for at once.
@@ -652,7 +655,7 @@ async function poll() {
   } catch (e) {
     if (want === feedCode) failing = true;
   } finally {
-    clearTimeout(cut); busy = false; inflight = null; if (asked) { asked = false; spin(false); }
+    clearTimeout(cut); busy = false; inflight = null; if (asked) { asked = false; setTimeout(() => { if (!asked) spin(false); }, Math.max(0, 600 - (Date.now() - askedAt))); }   // spin at least 0.6 s, so a tap visibly does something
   }
   if (again || want !== feedCode) { again = false; return poll(); }
   try { header(); render(); drawMap(); } finally {

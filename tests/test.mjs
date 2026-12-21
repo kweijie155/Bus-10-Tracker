@@ -115,6 +115,11 @@ async function run(kind, { status = 200, shot = true, extra, hash = "", geo, den
     check("VoiceOver: the countdown is read as words, not a clock time", /^Bus 10 in 4 minutes \d+ seconds, at about \d/.test(sr), sr);
     const pip = await page.evaluate(() => document.querySelector("#heroChips .pips").className);
     check("crowding bars are coloured by how full the bus is", /SEA/.test(pip), pip);
+    await page.evaluate(() => { document.getElementById("scroller").scrollTop = 0; });
+    await page.setViewport({ width: 844, height: 390, deviceScaleFactor: 1, isMobile: true, hasTouch: true, isLandscape: true }); await wait(400);
+    const side = await page.evaluate(() => [document.getElementById("heroTime").getBoundingClientRect().bottom, document.querySelector(".tabs").getBoundingClientRect().top]);
+    check("phone sideways: the countdown stays in view above the tabs", side[0] < side[1], side);
+    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await wait(300);
   } });
   check("normal: no script errors", errors.length === 0, errors);
   check("normal: label", a.heroLbl === "Next bus in", a.heroLbl);

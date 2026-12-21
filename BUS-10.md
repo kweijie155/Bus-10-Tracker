@@ -39,7 +39,7 @@ The owner is new to app development. Explain changes in plain words, keep replie
 - Ring: closes as bus 1 comes within 30 min, with a dot riding the end of the arc (hidden when the bus is over 30 min away); one soft pulse when it turns "Now"; empty when there is no bus; grey with old data. With no bus the cards and approach line are hidden, so the ring says it once.
 - `[hidden]{display:none!important}` exists because component `display` rules used to override `hidden`.
 - No visible scroll bar: the page itself never scrolls. `.app` is fixed to the screen and the views scroll inside `#scroller`, which is 40 px wider than the screen so its bar sits off screen (iPhone Safari always shows the bar on the main page and a page can't turn it off). Headers stick to the top and get a blurred backing once scrolled. Tests and captures make the window as tall as `#scroller` for full-length pictures.
-- Crowding bars are coloured by load everywhere (green seats, amber standing, red crowded). The refresh icon spins only on a manual refresh; tapping a status pill refreshes too. VoiceOver reads the countdown as words (`#heroSr`) and status changes are announced once (`#announce`).
+- Crowding bars are coloured by load everywhere (green seats, amber standing, red crowded). With the phone sideways the ring is sized by the screen height so the countdown stays above the tabs. The refresh icon spins only on a manual refresh (at least 0.6 s, so a tap visibly does something); tapping a status pill refreshes too. VoiceOver reads the countdown as words (`#heroSr`) and status changes are announced once (`#announce`).
 
 ## Design
 
@@ -48,7 +48,7 @@ Direction "Night ring" (Dec 2026, replaced "Katong tiles" at the owner's request
 ## Testing
 
 ```
-cd tests && npm install && npm test     # 66 checks, prints ALL PASSED
+cd tests && npm install && npm test     # 67 checks, prints ALL PASSED
 npm run capture                         # screenshots of every state into .impeccable/review/
 ```
 
