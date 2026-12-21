@@ -223,6 +223,36 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   } });
 }
 
+// 11. Saved stops: star a stop, find it under Saved, keep it after reopening, remove it
+{
+  const { errors } = await run("normal", { hash: "#stop/" + NEXT, deny: true, shot: false, extra: async ({ page }) => {
+    const star = () => page.evaluate(() => [document.getElementById("star").getAttribute("aria-pressed"), document.getElementById("star").getAttribute("aria-label")]);
+    const savedRows = () => page.evaluate(() => ({ rows: [...document.querySelectorAll("#savedList a")].map(a => a.getAttribute("href")), hint: !document.getElementById("savedNote").hidden, box: !document.getElementById("savedBox").hidden }));
+    check("saved: a new stop isn't starred", (await star())[0] === "false", await star());
+    await page.click("#star");
+    check("saved: tapping the star saves the stop", (await star()).join("|") === "true|Remove from saved stops" && (await page.evaluate(() => localStorage.getItem("bus10.saved"))) === '["' + NEXT + '"]', [await star(), await page.evaluate(() => localStorage.getItem("bus10.saved"))]);
+    await page.evaluate(() => { location.hash = "#stop/82071"; }); await wait(300);
+    await page.click("#star");
+    await page.evaluate(() => { location.hash = "#near"; }); await wait(400);
+    let v = await savedRows();
+    check("saved: both stops listed under Saved, in the order saved", v.rows.join(",") === "#stop/" + NEXT + ",#stop/82071" && !v.hint && v.box, v);
+    await page.reload({ waitUntil: "load" }); await wait(1200);
+    v = await savedRows();
+    check("saved: still there after the app is reopened", v.rows.join(",") === "#stop/" + NEXT + ",#stop/82071", v);
+    await page.type("#q", "dunman");
+    check("saved: a search shows only its results", !(await savedRows()).box, await savedRows());
+    await page.evaluate(() => { document.getElementById("q").value = ""; location.hash = "#stop/" + 82079; }); await wait(300);
+    await page.click("#star");
+    await page.evaluate(() => { location.hash = "#stop/82071"; }); await wait(300);
+    await page.click("#star");
+    await page.evaluate(() => { location.hash = "#near"; }); await wait(400);
+    v = await savedRows();
+    check("saved: tapping the star again removes it; the hint comes back", v.rows.length === 0 && v.hint && (await page.evaluate(() => localStorage.getItem("bus10.saved"))) === "[]", v);
+    await page.evaluate(() => localStorage.clear());
+  } });
+  check("saved: no script errors", errors.length === 0, errors);
+}
+
 await browser.close();
 server.close();
 console.log(results.join("\n"));

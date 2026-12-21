@@ -45,8 +45,9 @@ const reply = (kind, id) => {
 
 const server = await serve();
 const browser = await launch();
-async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait = 1800, width = 390, height = 844, full = true, mobile = true, hash = "", geo } = {}) {
+async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait = 1800, width = 390, height = 844, full = true, mobile = true, hash = "", geo, saved } = {}) {
   const page = await browser.newPage();
+  await page.evaluateOnNewDocument(list => { try { localStorage.setItem("bus10.saved", JSON.stringify(list || [])); } catch (e) {} }, saved || []);
   if (geo) { await browser.defaultBrowserContext().overridePermissions("http://127.0.0.1:8765", ["geolocation"]); await page.setGeolocation(geo); }
   await page.setViewport({ width, height, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile });
   const errors = [];
@@ -81,6 +82,7 @@ await shot("desktop", { width: 1440, height: 900, mobile: false, full: false });
 const atHome = { latitude: 1.30745, longitude: 103.8953, accuracy: 25 };
 await shot("nearby-390", { hash: "#near", geo: atHome, full: false });
 await shot("nearby-full", { hash: "#near", geo: atHome });
+await shot("nearby-saved-390", { hash: "#near", geo: atHome, saved: ["82079", "01012"], full: false });
 await shot("stop-390", { hash: "#stop/82079", full: false });
 await shot("stop-320", { hash: "#stop/82079", width: 320, height: 640, full: false });
 await shot("bus-at-stop-390", { hash: "#stop/82079/31", full: false });

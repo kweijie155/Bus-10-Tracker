@@ -215,6 +215,9 @@ footer{margin-top:18px;color:var(--mute);font-size:13px;display:grid;gap:10px}
 .search input:focus-visible{outline:none}
 .note{color:var(--soft);font-size:14px;margin-top:14px}
 .note:empty{display:none}
+.sec{margin-top:22px}
+.star[aria-pressed=true]{color:var(--warn);border-color:#e9b75f59;background:#e9b75f14}
+.star[aria-pressed=true] svg{fill:currentColor}
 .list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
 .row{display:flex;align-items:center;gap:12px;min-height:66px;padding:12px 12px 12px 16px;border-radius:18px;background:linear-gradient(180deg,var(--card-hi),var(--card));border:1px solid var(--line);color:var(--ink);text-decoration:none}
 .row:active{background:var(--card-hi);border-color:var(--line-hi)}
@@ -247,6 +250,8 @@ footer{margin-top:18px;color:var(--mute);font-size:13px;display:grid;gap:10px}
 </header>
 <main class="wrap">
   <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="q" type="search" placeholder="Search stop name, road or number" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search bus stops"></label>
+  <section id="savedBox" aria-labelledby="savedCap"><p class="cap sec" id="savedCap">Saved</p><p class="note" id="savedNote">Tap the star on a stop to keep it here.</p><ul class="list" id="savedList"></ul></section>
+  <p class="cap sec" id="nearCap">Nearby</p>
   <p class="note" id="nearNote"></p>
   <ul class="list" id="nearList"></ul>
 </main>
@@ -261,6 +266,7 @@ footer{margin-top:18px;color:var(--mute);font-size:13px;display:grid;gap:10px}
       <h1 id="sName">Bus stop</h1>
       <p id="sSub"></p>
     </div>
+    <button class="refresh star" id="star" type="button" aria-pressed="false" aria-label="Save this stop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.85-4.2 4.1 1 5.8L12 16.9l-5.2 2.75 1-5.8-4.2-4.1 5.8-.85z"/></svg></button>
     <button class="refresh" id="sRefresh" type="button" aria-label="Refresh now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
   </div>
 </header>
@@ -467,6 +473,23 @@ function render() {
   status(now);
 }
 
+// Saved stops: kept on this phone (localStorage), in the order they were saved. The star on a stop page adds or removes one.
+const SAVED = "bus10.saved";
+let saved = [];
+try { saved = JSON.parse(localStorage.getItem(SAVED) || "[]").filter(c => /^\d{5}$/.test(c)); } catch (e) {}
+function toggleSaved() {
+  const c = route.code;
+  if (!c) return;
+  saved = saved.includes(c) ? saved.filter(x => x !== c) : [...saved, c];
+  try { localStorage.setItem(SAVED, JSON.stringify(saved)); } catch (e) {}
+  drawStar();
+}
+function drawStar() {
+  const on = route.view === "stop" && saved.includes(route.code);
+  $("star").setAttribute("aria-pressed", String(on));
+  $("star").setAttribute("aria-label", on ? "Remove from saved stops" : "Save this stop");
+}
+
 // Nearby: the 15 closest stops to you, or stops whose number, name or road matches the search.
 const dist = m => m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1000).toFixed(1) + " km";
 function locate() {
@@ -487,14 +510,22 @@ function drawNear() {
   setText($("nearSub"), q ? (here ? "Search results, closest first" : "Search results") : here ? "Closest to you" + (here.acc > 150 ? ", location is rough (" + dist(here.acc) + ")" : "") : "Closest to where you are");
   const msg = { finding: "Finding your location", denied: "Location is off for this app. Allow it in Settings > Privacy > Location Services, or search above.", error: "Couldn't get your location. Tap the arrow to try again, or search above.", none: "This browser can't share its location. Search above." }[locState];
   setText($("nearNote"), q && !items.length ? "No stops match \"" + $("q").value.trim() + "\"." : !q && !here ? msg || "" : "");
-  $("nearList").replaceChildren(...items.map(({ s, d }) => {
-    const li = el("li"), a = el("a", "row"), rt = el("span", "rt"), rd = el("span", "rd");
-    a.href = "#stop/" + s.code;
-    rt.append(el("b", "", s.name), el("span", "num", s.road + " · " + s.code));
-    if (here) { rd.append(el("b", "num", dist(d))); if (d < 3000) rd.append(el("small", "num", Math.max(1, Math.round(d / 80)) + " min walk")); }
-    a.append(rt, rd); a.insertAdjacentHTML("beforeend", '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>');
-    li.append(a); return li;
-  }));
+  $("nearList").replaceChildren(...items.map(stopLink));
+  // Saved stops sit above the nearest ones; a search shows only its results.
+  $("savedBox").hidden = !!q;
+  setText($("nearCap"), q ? "Results" : "Nearby");
+  if (!q) {
+    $("savedList").replaceChildren(...saved.map(c => { const s = STOPS.byCode[c] || { code: c, lat: 0, lng: 0, name: "Stop " + c, road: "" }; return stopLink({ s, d: here && hasPos(s) ? km(here, s) * 1000 : null }); }));
+    $("savedNote").hidden = saved.length > 0;
+  }
+}
+function stopLink({ s, d }) {
+  const li = el("li"), a = el("a", "row"), rt = el("span", "rt"), rd = el("span", "rd");
+  a.href = "#stop/" + s.code;
+  rt.append(el("b", "", s.name), el("span", "num", (s.road ? s.road + " · " : "") + s.code));
+  if (here && d != null) { rd.append(el("b", "num", dist(d))); if (d < 3000) rd.append(el("small", "num", Math.max(1, Math.round(d / 80)) + " min walk")); }
+  a.append(rt, rd); a.insertAdjacentHTML("beforeend", '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>');
+  li.append(a); return li;
 }
 
 function drawMap() {
@@ -582,6 +613,7 @@ function go() {
     header();
   }
   if (route.view === "near") { if (!here || Date.now() - hereAt > 60000) locate(); else drawNear(); }
+  drawStar();
   scrollTo(0, 0);
   render(); drawMap();
   poll();
@@ -632,6 +664,7 @@ $("sRefresh").addEventListener("click", poll);
 $("recenter").addEventListener("click", fit);
 $("locate").addEventListener("click", locate);
 $("q").addEventListener("input", drawNear);
+$("star").addEventListener("click", toggleSaved);
 // The Nearby tab returns to the stop or bus you last had open there; tapping it again goes back to the list.
 $("tabNear").addEventListener("click", e => { if (route.view === "home" && lastNear !== "#near") { e.preventDefault(); location.hash = lastNear; } });
 addEventListener("hashchange", go);
