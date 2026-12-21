@@ -7,7 +7,7 @@ const OUT = process.argv[2] || ROOT + "/.impeccable/review";
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync(OUT)) if (f.endsWith(".png")) fs.unlinkSync(OUT + "/" + f);
 
-// A light 256 px tile with white "roads", standing in for the real street map offline.
+// A dark 256 px tile with grey "roads", standing in for the real dark street map offline.
 function tilePng() {
   const W = 256, raw = Buffer.alloc((W * 3 + 1) * W);
   for (let y = 0; y < W; y++) {
@@ -15,7 +15,7 @@ function tilePng() {
     for (let x = 0; x < W; x++) {
       const road = (x % 64 < 4) || (y % 80 < 4) || Math.abs(x - y) < 3;
       const o = y * (W * 3 + 1) + 1 + x * 3;
-      raw[o] = road ? 255 : 236; raw[o + 1] = road ? 255 : 238; raw[o + 2] = road ? 255 : 233;
+      raw[o] = road ? 44 : 18; raw[o + 1] = road ? 46 : 20; raw[o + 2] = road ? 52 : 25;
     }
   }
   const crc = b => { let c, t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } let r = 0xffffffff; for (const x of b) r = t[(r ^ x) & 0xff] ^ (r >>> 8); return (r ^ 0xffffffff) >>> 0; };
@@ -49,7 +49,7 @@ async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait =
     if (u.includes("arrivelah")) return req.respond({ status: failAfter && ++calls > failAfter ? 503 : status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(reply(kind)) });
     if (u.includes("leaflet.min.js")) return req.respond({ status: 200, contentType: "application/javascript", body: fs.readFileSync(LEAF + "leaflet.js") });
     if (u.includes("leaflet.min.css")) return req.respond({ status: 200, contentType: "text/css", body: fs.readFileSync(LEAF + "leaflet.css") });
-    if (u.includes("basemaps.cartocdn.com")) return req.respond({ status: 200, contentType: "image/png", body: TILE });
+    if (u.startsWith("https://www.onemap.gov.sg/")) return req.respond({ status: 200, contentType: "image/png", body: TILE });
     return req.abort();
   });
   await page.goto(APP, { waitUntil: "load" });

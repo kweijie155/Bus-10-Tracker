@@ -58,12 +58,12 @@ async function run(kind, { status = 200, shot = true, extra } = {}) {
     if (u.startsWith("https://arrivelah2.busrouter.sg/")) { feedCalls++; return req.respond({ status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: status === 200 ? JSON.stringify(reply(kind)) : "Internal Server Error" }); }
     if (u.includes("leaflet.min.js")) return req.respond({ status: 200, contentType: "application/javascript", body: fs.readFileSync(LEAF + "leaflet.js") });
     if (u.includes("leaflet.min.css")) return req.respond({ status: 200, contentType: "text/css", body: fs.readFileSync(LEAF + "leaflet.css") });
-    if (u.includes("basemaps.cartocdn.com")) return req.respond({ status: 200, contentType: "image/png", body: TILE });
+    if (u.startsWith("https://www.onemap.gov.sg/")) return req.respond({ status: 200, contentType: "image/png", body: TILE });
     return req.abort();
   });
   await page.goto(APP, { waitUntil: "load" });
   await new Promise(r => setTimeout(r, 1500));
-  const read = () => page.evaluate(() => Object.fromEntries(["heroLbl", "heroTime", "heroSub", "heroChips", "t2", "m2", "t3", "m3", "fresh", "mapnote", "ticks"].map(id => [id, document.getElementById(id).textContent.trim()]).concat([["dot", document.getElementById("dot").className], ["marks", [...document.querySelectorAll(".tile.on")].map(t => t.textContent)], ["tileCount", document.querySelectorAll(".tile").length], ["bigFont", getComputedStyle(document.getElementById("heroTime")).fontSize], ["pins", document.querySelectorAll(".leaflet-marker-icon").length], ["scrollW", document.documentElement.scrollWidth]])));
+  const read = () => page.evaluate(() => Object.fromEntries(["heroLbl", "heroTime", "heroSub", "heroChips", "t2", "m2", "t3", "m3", "fresh", "mapnote", "ticks"].map(id => [id, document.getElementById(id).textContent.trim()]).concat([["dot", document.getElementById("dot").className], ["marks", [...document.querySelectorAll(".mark:not([hidden])")].map(t => t.textContent)], ["markX", [...document.querySelectorAll(".mark:not([hidden])")].map(t => t.getBoundingClientRect().left)], ["ring", document.getElementById("ring").className], ["bigFont", getComputedStyle(document.getElementById("heroTime")).fontSize], ["pins", document.querySelectorAll(".leaflet-marker-icon").length], ["tiles", [...document.querySelectorAll(".leaflet-tile-loaded")].map(t => t.src)], ["scrollW", document.documentElement.scrollWidth]])));
   const a = await read();
   if (shot) await page.screenshot({ path: `${OUT}/${kind}${status === 200 ? "" : "-" + status}.png`, fullPage: true });
   const res = { a, errors, feedCalls, page };
@@ -91,8 +91,9 @@ async function run(kind, { status = 200, shot = true, extra } = {}) {
   check("normal: distance shown", /km from the stop/.test(a.heroSub), a.heroSub);
   check("normal: line ticks are round numbers", /^Now(15|10|20)/.test(a.ticks), a.ticks);
   check("normal: live status", a.fresh.startsWith("Live, updated") && a.dot.includes("ok"), [a.fresh, a.dot]);
-  check("normal: 15 tiles, buses 1 2 3 filled in order", a.tileCount === 15 && a.marks.join("") === "123", [a.tileCount, a.marks]);
+  check("normal: approach line has buses 1 2 3 in order, left to right", a.marks.join("") === "123" && a.markX[0] < a.markX[1] && a.markX[1] < a.markX[2], [a.marks, a.markX]);
   check("normal: map has stop + 2 buses with positions", a.pins === 3, a.pins);
+  check("normal: map tiles load from OneMap (keyless)", a.tiles.length > 0 && a.tiles.every(u => u.startsWith("https://www.onemap.gov.sg/maps/tiles/Night/")), a.tiles.slice(0, 2));
   check("normal: no sideways scroll at 390 px", a.scrollW <= 390, a.scrollW);
 }
 // 2. Unsorted reply: still the soonest first
@@ -113,7 +114,7 @@ async function run(kind, { status = 200, shot = true, extra } = {}) {
   check("none: no errors", errors.length === 0, errors);
   check("none: hero None", a.heroTime === "None" && a.heroSub === "No bus 10 times right now", [a.heroTime, a.heroSub]);
   check("none: cards dashed", a.t2 === "-" && a.t3 === "-", [a.t2, a.t3]);
-  check("none: no markers", a.marks.length === 0, a.marks);
+  check("none: no markers, empty ring", a.marks.length === 0 && a.ring.includes("empty"), [a.marks, a.ring]);
 }
 // 5. Empty list
 {
