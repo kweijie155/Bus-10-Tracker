@@ -30,8 +30,10 @@ body{font:16px/1.45 system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,Inte
 p{margin:0}
 .num{font-variant-numeric:tabular-nums}
 button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible,input:focus-visible,a:focus-visible,h1:focus-visible{outline:2px solid var(--c1);outline-offset:3px;border-radius:8px}
-#map:focus-visible{outline:2px solid var(--c1);outline-offset:-3px}
+/* The outline is for people using a keyboard (html.keys, set in navigation.js). iPhone Safari would also draw it around the heading after a tap. */
+:focus-visible{outline:none}
+.keys :is(button,input,a,h1):focus-visible{outline:2px solid var(--c1);outline-offset:3px;border-radius:8px}
+.keys #map:focus-visible{outline:2px solid var(--c1);outline-offset:-3px}
 a{color:var(--c1);text-underline-offset:3px}
 .wrap{max-width:560px;margin:0 auto;padding:0 max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
 .panel{background:linear-gradient(180deg,var(--card-hi),var(--card));border:1px solid var(--line);border-radius:var(--r)}

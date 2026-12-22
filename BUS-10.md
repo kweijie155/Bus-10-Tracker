@@ -42,7 +42,7 @@ The owner is new to app development. Explain changes in plain words, keep replie
 - Search on the Nearby tab also matches bus numbers ("10", "43e", "bus 31"): up to 5 buses at the top under "Buses", exact match first, each with its closest stop to you.
 - Saved stops show live times right on the Nearby tab: up to 4 buses as "31 Now", "10 5 min" and "+N more". There is no limit on saved stops: a queue asks for two at a time, those on screen first, each again after 30 s, and stops when you leave the tab or the app. After a failed refresh they grey out at once and say "Last known, 40 s ago"; over 90 s old they say "Updating".
 - The star fills only once the stop is really stored on the phone. If it can't be, the list stays as it was and a message says "Couldn't save this stop on this device."
-- After a screen change the focus (keyboard, VoiceOver) goes to the new screen's heading, and on Back to the row you came from.
+- After a screen change the focus (keyboard, VoiceOver) goes to the new screen's heading, and on Back to the row you came from. The blue outline around it shows only while a keyboard is in use (`html.keys`): iPhone Safari also drew it after a tap, which looked like a stray box.
 - Back links step back in history (no pile-up), and each screen keeps its scroll position when you return to it or switch tabs. Tapping the tab you're already on scrolls to the top.
 - Screen changes slide (deeper screens in from the right) or fade (between tabs), using View Transitions; skipped when the browser lacks them or Reduce Motion is on. Taps during the 0.34 s slide are ignored, as in iPhone apps.
 - The feed is fetched for one stop at a time. Changing stop drops the old data at once ("Getting live times"), so another stop's times never show as live.
@@ -72,7 +72,7 @@ Direction "Night ring" (Dec 2026, replaced "Katong tiles" at the owner's request
 ## Testing
 
 ```
-cd tests && npm install && npm test     # 306 checks in 6 suites side by side, about 2 min, ends with ALL PASSED
+cd tests && npm install && npm test     # 310 checks in 6 suites side by side, about 2 min, ends with ALL PASSED
 node direction.mjs                      # one suite alone: unit, direction, saved, screen, worker or test
 npm run capture                         # screenshots of every state into .impeccable/review/
 ```

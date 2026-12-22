@@ -50,6 +50,22 @@ group("map can't load", async () => {
   await u.close();
 });
 
+group("no outline after a tap", async () => {
+  // iPhone Safari counts the heading as :focus-visible after a tap and Chrome doesn't, so that state is switched on by hand here.
+  const t = await go({ geo: AT }), c = await t.page.createCDPSession(), H = "#viewNear h1";
+  await c.send("DOM.enable"); await c.send("CSS.enable");
+  const line = async q => { const { root } = await c.send("DOM.getDocument"), { nodeId } = await c.send("DOM.querySelector", { nodeId: root.nodeId, selector: q }); await c.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["focus", "focus-visible"] }); return t.page.evaluate(q => getComputedStyle(document.querySelector(q)).outlineStyle, q); };
+  await t.page.tap("#tabNear"); await wait(900);
+  check("tap: Nearby's heading has the focus (for VoiceOver) but no outline", (await t.focus()).tag === "H1" && await line(H) === "none", [await t.focus(), await line(H)]);
+  await t.page.tap("#q"); await t.page.keyboard.type("10"); await wait(300);
+  check("tap: typing a search doesn't bring the outline on", await line(H) === "none", await line(H));
+  await t.page.keyboard.press("Tab");
+  check("tap: a Tab press does", await line(H) === "solid", await line(H));
+  await t.page.tap("#q");
+  check("tap: and the next tap takes it away again", await line(H) === "none", await line(H));
+  await t.close();
+});
+
 for (const reduce of [false, true]) group("keyboard journey" + (reduce ? " with Reduce Motion" : ""), async () => {
   const tag = "keyboard" + (reduce ? " (Reduce Motion)" : "") + ": ", key = async (k, ms = 750) => { await t.page.keyboard.press(k); await wait(ms); };
   const t = await go({ geo: AT, reduce }), hash = () => t.page.evaluate(() => location.hash);

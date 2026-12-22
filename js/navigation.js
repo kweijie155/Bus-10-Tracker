@@ -70,6 +70,10 @@ export function createNavigation({ app, enter, entered }) {
     const page = sc.clientHeight * .85, by = { PageDown: page, PageUp: -page, ArrowDown: 60, ArrowUp: -60, Home: -1e6, End: 1e6, " ": e.shiftKey ? -page : page }[e.key];
     if (by) { e.preventDefault(); sc.scrollBy({ top: by, behavior: calm.matches ? "auto" : "smooth" }); }
   });
+  // The focus outline shows only while a keyboard is in use: a key turns it on (typing in the search box doesn't), a tap or click off.
+  const keys = on => document.documentElement.classList.toggle("keys", on);
+  addEventListener("keydown", e => { if (e.key === "Tab" || e.target.tagName !== "INPUT") keys(true); }, true);
+  addEventListener("pointerdown", () => keys(false), true);
   addEventListener("hashchange", navigate);
   return { start: go };
 }
