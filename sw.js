@@ -14,7 +14,7 @@ const CODE = [
 const FILES = ["manifest.webmanifest", "icon-180.png", "icon-512.png", "stops.json", "services.json", "firstlast.json"];
 const LATER = ["routes.json"];   // saved the first time the map needs it
 const LEAFLET = ["https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js", "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"];
-const KEPT = "bus10-files-v2", APP = "bus10-app-";   // each version of the app is saved under APP + the time it was fetched
+const KEPT = "bus10-files-v3", APP = "bus10-app-";   // each version of the app is saved under APP + the time it was fetched
 const POINTER = "app-current";                      // an entry in KEPT holding the name of the version to open
 const SCOPE = new URL(self.registration.scope).pathname, SLOW = 3000;
 
