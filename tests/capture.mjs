@@ -68,8 +68,8 @@ async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait =
     if (u.startsWith("http://127.0.0.1:8765/firstlast.json")) return req.respond({ status: 200, contentType: "application/json", body: JSON.stringify(firstlast(hours)) });
     if (u.startsWith("http://127.0.0.1:8765/")) return req.continue();
     if (u.includes("arrivelah")) return req.respond({ status: failAfter && ++calls > failAfter ? 503 : status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(reply(kind, new URL(u).searchParams.get("id"))) });
-    if (u.includes("leaflet.min.js")) return req.respond({ status: 200, contentType: "application/javascript", body: fs.readFileSync(LEAF + "leaflet.js") });
-    if (u.includes("leaflet.min.css")) return req.respond({ status: 200, contentType: "text/css", body: fs.readFileSync(LEAF + "leaflet.css") });
+    if (u.includes("leaflet.min.js")) return req.respond({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/javascript", body: fs.readFileSync(LEAF + "leaflet.js") });
+    if (u.includes("leaflet.min.css")) return req.respond({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "text/css", body: fs.readFileSync(LEAF + "leaflet.css") });
     if (u.startsWith("https://www.onemap.gov.sg/")) return req.respond({ status: 200, contentType: "image/png", body: TILE });
     return req.abort();
   });

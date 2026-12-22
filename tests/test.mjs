@@ -95,8 +95,8 @@ async function run(kind, { status = 200, shot = true, extra, hash = "", geo, den
       const id = new URL(u).searchParams.get("id"), send = () => req.respond({ status: feed.status, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/json", body: feed.status === 200 ? JSON.stringify(reply(kind, id)) : "Internal Server Error" }).catch(() => {});
       return slowHome && id === "82071" ? setTimeout(send, 1500) : send();
     }
-    if (u.includes("leaflet.min.js")) return req.respond({ status: 200, contentType: "application/javascript", body: fs.readFileSync(LEAF + "leaflet.js") });
-    if (u.includes("leaflet.min.css")) return req.respond({ status: 200, contentType: "text/css", body: fs.readFileSync(LEAF + "leaflet.css") });
+    if (u.includes("leaflet.min.js")) return req.respond({ status: 200, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "application/javascript", body: fs.readFileSync(LEAF + "leaflet.js") });
+    if (u.includes("leaflet.min.css")) return req.respond({ status: 200, headers: { "Access-Control-Allow-Origin": "*" }, contentType: "text/css", body: fs.readFileSync(LEAF + "leaflet.css") });
     if (u.startsWith("https://www.onemap.gov.sg/")) return req.respond({ status: 200, contentType: "image/png", body: TILE });
     return req.abort();
   });

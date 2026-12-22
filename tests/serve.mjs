@@ -5,8 +5,9 @@ import path from "path";
 import { fileURLToPath } from "url";
 import puppeteer from "puppeteer";
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const HERE = path.join(ROOT, "tests");
+export const HERE = path.dirname(fileURLToPath(import.meta.url));
+// BUS10_ROOT=/path/to/another/copy runs the same tests against that copy of the site (to compare with an older version).
+export const ROOT = path.resolve(process.env.BUS10_ROOT || path.join(HERE, ".."));
 export const LEAF = path.join(HERE, "node_modules", "leaflet", "dist") + "/";
 export const PORT = 8765;
 export const APP = `http://127.0.0.1:${PORT}/index.html`;
