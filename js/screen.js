@@ -3,9 +3,12 @@
 function fitScreen() {
   const app = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   const full = innerWidth < innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-  const gap = full - innerHeight;
+  // Shorter than the screen can mean two things. The page starts at the very top, behind the clock (it has a top safe area): then the
+  // missing part is a band below it. Or a solid status bar sits above the page (no top safe area): then it reaches the bottom as it should.
+  const gap = full - innerHeight, behindClock = parseFloat(getComputedStyle(document.querySelector(".top")).paddingTop) > 0;
   document.documentElement.classList.toggle("standalone", !!app);
-  document.documentElement.classList.toggle("short", !!app && gap > 1 && gap < 120);
+  document.documentElement.classList.toggle("short", !!app && behindClock && gap > 1 && gap < 120);
+  document.documentElement.classList.toggle("homebar", !!app && !behindClock && gap >= 44 && gap < 120);   // a status bar this tall means an iPhone with a home bar
 }
 export function watchScreen() {
   fitScreen();

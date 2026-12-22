@@ -50,6 +50,17 @@ group("map can't load", async () => {
   await u.close();
 });
 
+group("top edge", async () => {
+  // iOS fills the strip behind the clock with one flat colour; the page must start in it, or a line shows between the two.
+  const t = await go({ geo: AT }), top = async () => { const png = await t.page.screenshot({ encoding: "base64", clip: { x: 0, y: 0, width: 390, height: 6 } }); return t.page.evaluate(async b => { const i = new Image(); i.src = "data:image/png;base64," + b; await i.decode(); const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; const x = c.getContext("2d"); x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, i.width, i.height).data, s = new Set(); for (let k = 0; k < d.length; k += 4) s.add([d[k], d[k + 1], d[k + 2]].join()); return [...s]; }, png); };
+  for (const h of ["#", "#near", "#stop/82079", "#bus/10"]) {
+    await t.hash(h, 900); await t.page.evaluate(() => { document.getElementById("scroller").scrollTop = 0; }); await wait(400);
+    const a = await top(); await t.page.evaluate(() => { document.getElementById("scroller").scrollTop = 150; }); await wait(500);
+    const b = await top();
+    check("top edge of " + h + ": one plain colour, the page's own, also when scrolled", a.join("|") === "10,12,16" && b.join("|") === "10,12,16", [a, b]);
+  }
+  await t.close();
+});
 group("no outline after a tap", async () => {
   // iPhone Safari counts the heading as :focus-visible after a tap and Chrome doesn't, so that state is switched on by hand here.
   const t = await go({ geo: AT }), c = await t.page.createCDPSession(), H = "#viewNear h1";

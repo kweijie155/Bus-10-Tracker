@@ -136,10 +136,17 @@ async function run(kind, { status = 200, shot = true, extra, hash = "", geo, den
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await wait(300);
     // Home Screen app on iPhone laid out 62 px shorter than the screen: the tabs must still sit on the real bottom
     await page.evaluate(() => { Object.defineProperty(navigator, "standalone", { get: () => true, configurable: true }); Object.defineProperty(screen, "height", { get: () => 844, configurable: true }); Object.defineProperty(screen, "width", { get: () => 390, configurable: true }); });
-    await page.setViewport({ width: 390, height: 782, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await wait(300);
+    const cdp = await page.createCDPSession(), inset = (top, bottom) => cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom } });
+    await inset(62, 34); await page.setViewport({ width: 390, height: 782, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await wait(300);
     const gapFix = await page.evaluate(() => [document.documentElement.className, document.body.getBoundingClientRect().height, getComputedStyle(document.querySelector(".tabs")).paddingBottom, document.querySelector(".tabs").getBoundingClientRect().bottom]);
     check("Home Screen app: page sized with 100vh, and no home bar room under the tabs while the page is short", /standalone/.test(gapFix[0]) && /short/.test(gapFix[0]) && gapFix[2] === "4px" && gapFix[3] === 782, gapFix);
-    await page.evaluate(() => { Object.defineProperty(navigator, "standalone", { get: () => false, configurable: true }); });
+    // The same 62 px, but as a solid status bar above the page (how the owner's app runs now): the page does reach the bottom, so the home bar needs its room
+    for (const bottom of [34, 0]) {
+      await inset(0, bottom); await page.evaluate(() => dispatchEvent(new Event("resize"))); await wait(200);
+      const bar = await page.evaluate(() => [document.documentElement.className, document.querySelector(".tabs").getBoundingClientRect().height, parseFloat(getComputedStyle(document.querySelector("#viewHome")).paddingBottom)]);
+      check(`Home Screen app under a solid status bar (home bar reported as ${bottom}): the tabs are 76 px tall, and pages end above them`, /homebar/.test(bar[0]) && !/short/.test(bar[0]) && Math.abs(bar[1] - 76) <= 1 && bar[2] >= bar[1] + 20, bar);
+    }
+    await page.evaluate(() => { Object.defineProperty(navigator, "standalone", { get: () => false, configurable: true }); }); await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await wait(300);
     check("in the browser the tabs stay at the bottom as before", await page.evaluate(() => document.querySelector(".tabs").getBoundingClientRect().bottom) === 844, null);
   } });
