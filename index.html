@@ -252,13 +252,7 @@ html[data-nav=fade]::view-transition-new(root){animation:.2s ease-out both vt-fa
 <p class="mapnote num" id="mapnote"></p>
 
 <style>
-footer{margin-top:18px;color:var(--mute);font-size:13px;display:grid;gap:10px}
-.wake{display:flex;align-items:center;gap:10px;color:var(--soft);font-size:15px;min-height:44px}
-.wake input{width:22px;height:22px;accent-color:var(--c1)}
 </style>
-<footer>
-  <label class="wake" id="wakeRow" hidden><input type="checkbox" id="wake"> Keep the screen on</label>
-</footer>
 </main>
 </div>
 
@@ -407,7 +401,7 @@ const setText = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 let route = { view: "home" }, ctx = HOME, lastNear = "#near", ringBack = "";
 // The feed is fetched for one stop at a time: feedCode. Its data is dropped when the stop changes, so nothing passes for another stop's live times.
 let feedCode = null, inflight = null, services = [], buses = [], fetchedAt = 0, failing = false, busy = false, again = false, timer = 0;
-let map = null, stopPin = null, pins = [], fitted = false, lock = null, asking = false;
+let map = null, stopPin = null, pins = [], fitted = false;
 let STOPS = null, stopsP = null, here = null, hereAt = 0, locState = "idle";
 
 const clockFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: "Asia/Singapore" });
@@ -1036,19 +1030,6 @@ function goBack(e) {
   if (trail.length > 1 && trail[trail.length - 2] === target) history.back(); else location.replace(target);
 }
 
-async function keepAwake(on) {
-  try {
-    if (on && !lock && !asking) {
-      asking = true;
-      const l = await navigator.wakeLock.request("screen");
-      asking = false;
-      if (!$("wake").checked) { await l.release(); return; }   // unticked while the request was pending
-      lock = l; lock.addEventListener("release", () => { lock = null; });
-    }
-    if (!on && lock) { const l = lock; lock = null; await l.release(); }
-  } catch (e) { asking = false; $("wake").checked = false; }
-}
-
 // The map loads after the bus times, so a slow map server never holds them back. It shows once both Leaflet files are in.
 function initMap() {
   if (!window.L || map) return;
@@ -1070,12 +1051,7 @@ function loadMap() {
   document.head.append(css, js);
 }
 
-if ("wakeLock" in navigator) {
-  $("wakeRow").hidden = false;
-  try { $("wake").checked = localStorage.getItem("bus10.wake") === "1"; } catch (e) {}
-  if ($("wake").checked) keepAwake(true);
-  $("wake").addEventListener("change", e => { try { localStorage.setItem("bus10.wake", e.target.checked ? "1" : "0"); } catch (x) {} keepAwake(e.target.checked); });
-}
+try { localStorage.removeItem("bus10.wake"); } catch (e) {}   // left over from the "Keep the screen on" option, removed Dec 2026
 
 $("refresh").addEventListener("click", refreshNow);
 $("status").addEventListener("click", refreshNow);
@@ -1096,7 +1072,6 @@ addEventListener("hashchange", navigate);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { clearTimeout(timer); clearTimeout(savedTimer); return; }
   poll(); pollSaved();
-  if ($("wake").checked) keepAwake(true);
 });
 addEventListener("online", () => { poll(); pollSaved(); });
 addEventListener("pageshow", e => { if (e.persisted) poll(); });
