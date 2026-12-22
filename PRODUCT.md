@@ -16,7 +16,7 @@ Show, in a one-second glance, how long until the next bus 10 reaches this stop, 
 
 ## Positioning
 
-It opens straight to the answer for one route at one stop: bus 10 at 82071. Since Dec 2026 a second tab, Nearby, finds the stops closest to the user (or by search) and shows every bus at a chosen stop, with the same ring view for any bus, like the SG Buses app. There is still no favourites list or account. It refreshes every 15 seconds while open, where a widget cannot.
+It opens straight to the answer for one route at one stop: bus 10 at 82071. Since Dec 2026 a second tab, Nearby, finds the stops closest to the user (or by search) and shows every bus at a chosen stop, with the same ring view for any bus, like the SG Buses app. Stops can be saved on the phone; there is no account. It refreshes every 15 seconds while open, where a widget cannot.
 
 ## Operating Context
 
@@ -27,7 +27,7 @@ Morning routine indoors at home, then outdoors at a roadside bus stop in Singapo
 - Data: LTA DataMall Bus Arrival feed via the keyless arrivelah proxy (arrivelah2.busrouter.sg/?id=82071), polled every 15 s while visible. Each bus has an estimated arrival time, load (seats available, standing available, limited standing), deck type (single, double, bendy), wheelchair access, GPS position and whether it is GPS-tracked or only scheduled. Up to three upcoming buses.
 - Confirmed must-keep: next-bus countdown as the main answer; the two buses after it; map of the buses; the approach line showing buses 1, 2 and 3 heading to the stop; crowding and deck info.
 - The walk-time "Leave in" helper was not kept by the user.
-- Static HTML, CSS and JS in one file, hosted on GitHub Pages from the Bus-10-Tracker repo. No build step, no keys.
+- Static HTML, CSS and native JS modules, hosted on GitHub Pages from the Bus-10-Tracker repo. No build step, no keys.
 - Times shown in Singapore time. The app must say plainly when the feed is offline or data is old.
 
 ## Evidence on Hand

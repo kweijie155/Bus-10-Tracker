@@ -7,7 +7,7 @@ related_targets: []
 
 # Bus 10 live: arrivals screen
 
-Scope: the whole app, one screen (index.html). Mode: operate. Audience and job: one commuter checking when bus 10 reaches Opp Tg Katong Girls' Sch, at home while getting ready and at the stop. Confirmed: the next-bus countdown is the one-second answer; keep the map, the approach line for buses 1 to 3, and crowding and deck info; the walk-time Leave helper was not kept. Constraints: single static file on GitHub Pages, live feed every 15 s, never show old data as live.
+Scope: the whole app, one screen (index.html). Mode: operate. Audience and job: one commuter checking when bus 10 reaches Opp Tg Katong Girls' Sch, at home while getting ready and at the stop. Confirmed: the next-bus countdown is the one-second answer; keep the map, the approach line for buses 1 to 3, and crowding and deck info; the walk-time Leave helper was not kept. Constraints: static files on GitHub Pages, no build step, live feed every 15 s, never show old data as live.
 
 ## Direction contract
 

@@ -25,6 +25,7 @@ Bus times come from LTA DataMall's Bus Arrival API, the same feed the SG Buses a
 
 ## Files
 
-- `index.html`: the whole app (HTML, CSS and JavaScript in one file)
+- `index.html`, `css/app.css`, `js/`: the app (plain HTML, CSS and JavaScript, no build step)
+- `sw.js`: lets the app open without a connection
 - `stops.json`: all Singapore bus stops, used by the Nearby tab
 - `manifest.webmanifest`, `icon-180.png`, `icon-512.png`: the Home Screen name and icon

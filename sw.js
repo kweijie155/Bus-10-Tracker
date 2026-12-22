@@ -6,7 +6,11 @@
 // - Live bus times and map pictures are never stored here. The page keeps the last bus times itself (up to 10 min old)
 //   and shows them greyed as "Last known".
 // Only Bus 10's own saved copies are ever deleted: other apps at the same github.io address keep theirs.
-const CODE = ["index.html"];
+const CODE = [
+  "index.html", "css/app.css",
+  "js/app.js", "js/config.js", "js/data.js", "js/dom.js", "js/feed.js", "js/format.js", "js/geo.js", "js/map.js", "js/navigation.js",
+  "js/near-view.js", "js/ring.js", "js/route-view.js", "js/routes.js", "js/screen.js", "js/status.js", "js/stop-view.js", "js/storage.js", "js/timetable.js",
+];
 const FILES = ["manifest.webmanifest", "icon-180.png", "icon-512.png", "stops.json", "services.json", "firstlast.json"];
 const LATER = ["routes.json"];   // saved the first time the map needs it
 const LEAFLET = ["https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js", "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"];
