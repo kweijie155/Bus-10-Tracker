@@ -1,7 +1,7 @@
 // npm test: runs every suite side by side (each has its own server and browser) and prints what failed. ALL PASSED at the end means it all did.
 import { spawn } from "child_process";
 import { fileURLToPath } from "url";
-const dir = fileURLToPath(new URL(".", import.meta.url)), suites = ["unit", "direction", "saved", "screen", "worker", "test"], quiet = !process.argv.includes("--all");
+const dir = fileURLToPath(new URL(".", import.meta.url)), suites = ["unit", "direction", "saved", "screen", "worker", "motion", "test"], quiet = !process.argv.includes("--all");
 const out = await Promise.all(suites.map(name => new Promise(ok => {
   let text = ""; const p = spawn(process.execPath, [name + ".mjs"], { cwd: dir });
   p.stdout.on("data", d => { text += d; }); p.stderr.on("data", d => { text += d; });

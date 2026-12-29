@@ -45,6 +45,15 @@ group("freshness", async () => {
   check("replies: only a real list of services is accepted", [null, {}, { services: "x" }, { services: [null, 1, {}] }].every(bad) && feed.readFeed({ services: [] }).length === 0 && feed.readFeed({ services: [null, { no: 5 }] }).length === 1, null);
 });
 
+group("a bus leaves", async () => {
+  const M = 60000, now = at("2026-12-22T10:00:00"), was = [0.5, 10, 22].map(m => now + m * M), list = (...m) => m.map(x => ({ at: now + x * M })), left = (...m) => feed.departed(was, list(...m), now);
+  check("leaves: the next bus takes its place, also when its estimate moved", left(10, 22, 34) === 1 && left(11.5, 21, 34) === 1 && left(10) === 1, [left(10, 22, 34), left(11.5, 21, 34), left(10)]);
+  check("leaves: nothing has left when the times are the same or a little off", left(0.5, 10, 22) === 0 && left(1.5, 11, 23) === 0 && left(0, 9.5) === 0, null);
+  check("leaves: two at once", feed.departed([0.2, 0.8, 15].map(m => now + m * M), list(15.2, 25), now) === 2, null);
+  check("leaves: a bus that wasn't due hasn't left, its estimate moved", feed.departed([8, 18].map(m => now + m * M), list(18, 28), now) === 0, null);
+  check("leaves: no times before or after", feed.departed([], list(3), now) === 0 && feed.departed(was, [], now) === 0, null);
+});
+
 group("timetable", async () => {
   const P = routes.callFor("136", "66271", { dest: "65009" }), show = (code, no, call, when) => tt.timetable(code, no, call, at(when)), mm = x => x && x.map(T.fmtMin).join(" - ").replace(/\s/g, " ");
   check("timetable: 136 at 66271 towards Punggol", mm(show("66271", "136", P, "2026-12-22T12:00").today) === "6:04 AM - 11:49 PM", show("66271", "136", P, "2026-12-22T12:00"));

@@ -4,6 +4,7 @@ import { $, el, setText, swap, tell, CHEV } from "./dom.js";
 import { km, hasPos } from "./geo.js";
 import { ago, dist, byNo, mins } from "./format.js";
 import { alive, freshness, savedQueue } from "./feed.js";
+import { appear, rise, play } from "./motion.js";
 
 export function createNearView({ app, data, routes, store, ask, time, hidden }) {
   const { variantsAt, placeName } = routes;
@@ -25,12 +26,15 @@ export function createNearView({ app, data, routes, store, ask, time, hidden }) 
     if (!navigator.geolocation) { locState = "none"; drawNear(); return; }
     locState = "finding"; $("locate").classList.add("busy"); drawNear();
     navigator.geolocation.getCurrentPosition(
-      p => { app.here = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; locState = "ok"; $("locate").classList.remove("busy"); drawNear(); },
+      p => { app.here = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; locState = "ok"; $("locate").classList.remove("busy"); play($("locate").firstElementChild, [{ transform: "scale(.7) rotate(-20deg)" }, { transform: "scale(1.12)", offset: .5 }, {}], { duration: 420 }); drawNear(); },
       e => { locState = e && e.code === 1 ? "denied" : "error"; $("locate").classList.remove("busy"); drawNear(); },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
   }
+  // Placeholder rows while the closest stops are on their way.
+  const waiting = () => { $("nearWait").hidden = !!$("q").value.trim() || !!app.here || !(locState === "finding" || !data.stops && locState !== "denied"); };
   function drawNear() {
-    if (!data.stops) { setText($("nearNote"), "Loading bus stops"); data.loadStops().then(drawNear, () => setText($("nearNote"), "Couldn't load the list of bus stops. Check your connection and try again.")); return; }
+    waiting();
+    if (!data.stops) { setText($("nearNote"), "Loading bus stops"); data.loadStops().then(drawNear, () => { $("nearWait").hidden = true; setText($("nearNote"), "Couldn't load the list of bus stops. Check your connection and try again."); }); return; }
     const q = $("q").value.trim().toLowerCase().replace(/\s+/g, " ");
     let items = q ? data.stops.filter(s => q.split(" ").every(w => s.key.includes(w))) : app.here ? data.stops : [];
     items = items.map(s => ({ s, d: app.here ? km(app.here, s) * 1000 : 0 }));
@@ -45,7 +49,9 @@ export function createNearView({ app, data, routes, store, ask, time, hidden }) 
     $("busBox").hidden = !hits.length;
     swap($("busList"), hits.map(busRow));
     setText($("nearNote"), q && !items.length ? (hits.length ? "" : "No stops or buses match \"" + $("q").value.trim() + "\".") : !q && !app.here ? msg || "" : "");
+    const none = !$("nearList").children.length;
     swap($("nearList"), items.map(i => stopLink(i, true)));
+    if (none && !q) rise($("nearList").children);   // only when they first turn up, never while typing
     // Saved stops sit above the nearest ones; a search shows only its results.
     $("savedBox").hidden = !!q;
     setText($("nearCap"), q ? "Results" : "Nearby");
@@ -73,7 +79,7 @@ export function createNearView({ app, data, routes, store, ask, time, hidden }) 
     a.append(el("span", "badge num", key), rt); a.insertAdjacentHTML("beforeend", CHEV);
     li.append(a); return li;
   }
-  const savedEls = new Map();
+  const savedEls = new Map(), arrived = new Set();   // arrived: saved stops whose first times have made their entrance
   const inSight = code => { const e = savedEls.get(code); if (!e) return false; const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; };
   const queue = savedQueue({ list: () => app.saved, ask, time, kept: store.keptReply, seen: inSight, changed: (code, x) => { if (!x.failed) store.keepReply(code, x.at, x.services); paintSaved(time.now()); } });
   // The next buses at each saved stop, soonest first: up to four, then "+2 more". Greyed, with their age in words, once the last
@@ -94,6 +100,7 @@ export function createNearView({ app, data, routes, store, ask, time, hidden }) 
       const key = state + kids.map(k => k.textContent).join("|");
       if (e.dataset.key === key) return;
       e.dataset.key = key; e.classList.toggle("old", old); e.replaceChildren(...kids);
+      if (next.length && !arrived.has(code)) { arrived.add(code); kids.forEach((k, i) => appear(k, i * 45)); }
       e.closest("a").setAttribute("aria-label", [e.dataset.name, ...next.slice(0, 4).map(({ v, b }) => { const t = mins(b, now), w = placeName(v.dest); return "bus " + v.no + (w ? " to " + w : "") + " " + (t === "Now" ? "now" : t + " min"); }), note].filter(Boolean).join(", "));
     });
   }

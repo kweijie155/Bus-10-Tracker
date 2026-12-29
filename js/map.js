@@ -4,12 +4,14 @@ import { HOME, SG, LEAFLET } from "./config.js";
 import { $, setText } from "./dom.js";
 import { km, hasPos, decode, nearestSeg, passOf } from "./geo.js";
 import { ago, away } from "./format.js";
-import { alive, feedState } from "./feed.js";
+import { alive, feedState, departed } from "./feed.js";
 import { wayId } from "./routes.js";
+import { play, still } from "./motion.js";
 
 export function createMap({ app, data, routes, time }) {
   const { svcKey, stopsAway } = routes;
-  let map = null, stopPin = null, pins = [], fitted = false;
+  // pins: one per bus, by rank (null where a bus has no position). They are kept and moved, so a bus glides along instead of jumping.
+  let map = null, stopPin = null, pins = [], pinTimes = [], fitted = false, drawn = false;
   // Redraws the buses only when something about them changed: a new answer, a bus that has gone, or times that got old. It runs every
   // second with the rest of the ring view and never moves the map, so your own pan and zoom stay.
   let mapState = "loading", tilesBad = false, mapKey = "";
@@ -28,8 +30,11 @@ export function createMap({ app, data, routes, time }) {
     const key = JSON.stringify([app.ctx.stop.code, app.ctx.bus, app.ride.now && wayId(app.ride.now), old, !!data.svc, !!data.shapes, !!data.stops, list.map(b => [b.lat, b.lng])]);
     if (key === mapKey) return;
     mapKey = key;
-    pins.forEach(p => p.remove());
-    pins = list.map((b, i) => hasPos(b) && L.marker([b.lat, b.lng], { keyboard: false, zIndexOffset: 100 - i, icon: L.divIcon({ className: "", html: '<div class="pin b' + (i + 1) + (old ? " old" : "") + '">' + (i + 1) + "</div>", iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(map)).filter(Boolean);
+    // Buses that have left take their pins with them; the next bus keeps its own pin and only gets the new number.
+    for (let gone = departed(pinTimes, list, now); gone > 0; gone--) dropPin(pins.shift());
+    pinTimes = list.map(b => b.at);
+    while (pins.length > list.length) dropPin(pins.pop());
+    list.forEach((b, i) => { pins[i] = movePin(pins[i], b, i, old); });
     if (data.svc && data.shapes) drawLine(list, old); else if (data.svc && placed.length) data.loadShapes().then(() => drawMap(), () => {});
     // The same in words, for VoiceOver.
     setText($("mapSr"), (old && placed.length ? "Last known positions. " : "") + (list.slice(0, 3).map((b, i) => {
@@ -37,6 +42,26 @@ export function createMap({ app, data, routes, time }) {
       return "Bus " + (i + 1) + (!hasPos(b) ? " has no position yet." : " is " + (n ? away(n) + (hasPos(app.ctx.stop) ? ", " : "") : "") + (hasPos(app.ctx.stop) ? km(app.ctx.stop, b).toFixed(1) + " km from the stop" : n ? "" : "on the map") + ".");
     }).join(" ") || "No buses to show on the map."));
     if (!fitted && placed.length) { fit(); fitted = true; }
+  }
+  const pinIcon = (i, old, ping) => L.divIcon({ className: "", html: '<div class="pin b' + (i + 1) + (old ? " old" : ping ? " ping" : "") + '">' + (i + 1) + "</div>", iconSize: [30, 30], iconAnchor: [15, 15] });
+  const dropPin = p => { if (p) p.remove(); };
+  function movePin(pin, b, i, old) {
+    if (!hasPos(b)) { dropPin(pin); return null; }
+    if (!pin) {
+      pin = L.marker([b.lat, b.lng], { keyboard: false, zIndexOffset: 100 - i, icon: pinIcon(i, old, true) }).addTo(map);
+      pin.look = i + "/" + old;
+      play(pin.getElement().firstElementChild, [{ opacity: 0, transform: "scale(.5)" }, { transform: "scale(1.12)", offset: .6 }, {}], { duration: 420, delay: i * 70 });
+      return pin;
+    }
+    const at = pin.getLatLng(), moved = at.lat !== b.lat || at.lng !== b.lng, e = pin.getElement();
+    if (moved || pin.look !== i + "/" + old) pin.setIcon(pinIcon(i, old, moved)).setZIndexOffset(100 - i);
+    pin.look = i + "/" + old;
+    if (moved) {
+      // A bus moves a street or two between answers: it glides there. Leaflet moves pins itself while zooming, so the glide steps aside.
+      if (!still()) { e.classList.add("glide"); setTimeout(() => e.classList.remove("glide"), 1300); }
+      pin.setLatLng([b.lat, b.lng]);
+    }
+    return pin;
   }
   function drawLine(list, old) {
     if (line) { line.remove(); line = null; }
@@ -49,6 +74,8 @@ export function createMap({ app, data, routes, time }) {
     const [iB, off] = nearestSeg(pts, far, iS + 1);
     if (off > 500) return;   // the bus isn't on this route's road (a detour, or a bad GPS fix)
     line = L.polyline([[far.lat, far.lng], ...pts.slice(iB + 1, iS + 1), [st.lat, st.lng]], { color: old ? "#959cad" : "#8ea6ff", weight: 4, opacity: .65, lineCap: "round", lineJoin: "round", interactive: false }).addTo(map);
+    // The first time, the road draws itself from the bus to the stop.
+    if (!drawn) { drawn = true; const path = line.getElement(), len = path && path.getTotalLength(); if (len) play(path, [{ strokeDasharray: len, strokeDashoffset: len }, { strokeDasharray: len, strokeDashoffset: 0 }], { duration: 1100, delay: 150 }); }
   }
   function fit() {
     if (!map) return;
@@ -61,7 +88,7 @@ export function createMap({ app, data, routes, time }) {
   function placeStop() {
     if (!map) return;
     mapKey = "";
-    pins.forEach(p => p.remove()); pins = [];
+    pins.forEach(dropPin); pins = []; pinTimes = []; drawn = false;
     if (line) { line.remove(); line = null; }
     const st = app.ctx.stop;
     if (hasPos(st)) stopPin.setLatLng([st.lat, st.lng]);
@@ -78,6 +105,8 @@ export function createMap({ app, data, routes, time }) {
     tiles.on("tileerror", () => { if (++missed >= 3) { tilesBad = true; drawMap(); } }).on("tileload", () => { missed = 0; if (tilesBad) { tilesBad = false; drawMap(); } });
     tiles.addTo(map);
     map.attributionControl.setPrefix(false);
+    map.on("zoomstart", () => pins.forEach(p => p && p.getElement().classList.remove("glide")));
+    play($("mapbox"), [{ opacity: 0 }, {}], { duration: 500, easing: "ease" });
     stopPin = L.marker([HOME.stop.lat, HOME.stop.lng], { keyboard: false, zIndexOffset: 200, icon: L.divIcon({ className: "", html: '<div class="pin stop">Your stop</div>', iconSize: [90, 34], iconAnchor: [45, 34] }) }).addTo(map);
     mapState = "ready";
     placeStop(); fit();

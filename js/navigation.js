@@ -41,16 +41,26 @@ export function createNavigation({ app, enter, entered }) {
     if (from && !turn) focusScreen(popped ? from : "");
     sc.classList.toggle("scrolled", sc.scrollTop > 4);
   }
-  let moving = null;
+  let moving = null, named = null;
+  // The bus number travels with you: from the row you tapped to the header of the next screen, and back into its row.
+  const numberIn = hash => { const view = document.querySelector(".view:not([hidden])"), row = hash && [...view.querySelectorAll("main a[href]")].find(a => a.getAttribute("href") === hash); return row && row.querySelector(".badge") || view.querySelector(".top .plate"); };
+  const name = e => { if (named) named.style.viewTransitionName = ""; named = e; if (e) e.style.viewTransitionName = "plate"; };
   function navigate() {
     const next = parseRoute(location.hash), cur = app.route;
     if (!document.startViewTransition || calm.matches || sameRing(cur, next)) return go();
     const kind = (cur.view === "home") !== (next.view === "home") ? "fade" : depth(next) > depth(cur) ? "push" : depth(next) < depth(cur) ? "pop" : "fade";
     document.documentElement.dataset.nav = kind;
-    const t = document.startViewTransition(go);
+    document.documentElement.dataset.side = next.view === "home" ? "left" : "right";
+    const was = onScreen, from = kind === "fade" ? null : numberIn(location.hash);
+    name(from);
+    const t = document.startViewTransition(() => {
+      go();
+      const to = from && numberIn(kind === "pop" ? was : "");
+      name(to && to.textContent === from.textContent ? to : null);
+    });
     moving = t;
     t.ready.catch(() => {});   // skipped when the next screen comes before this one has finished sliding in
-    t.finished.catch(() => {}).then(() => { if (moving === t) { moving = null; delete document.documentElement.dataset.nav; } });
+    t.finished.catch(() => {}).then(() => { if (moving === t) { moving = null; delete document.documentElement.dataset.nav; name(null); } });
   }
   function goBack(e) {
     const target = e.currentTarget.getAttribute("href");

@@ -95,6 +95,7 @@ document.addEventListener("visibilitychange", () => { near.poll(); if (hidden())
 addEventListener("online", () => { data.again(); if (app.fetchedAt) loadData(); poller.poll(); near.again(); map.retry(); });
 addEventListener("pageshow", e => { if (e.persisted) { poller.poll(); near.poll(); } });
 
+addEventListener("touchstart", () => {}, { passive: true });   // iPhone Safari only shows a button as pressed when the page listens for touches
 store.forgetOld();
 watchScreen();
 setInterval(render, 1000);

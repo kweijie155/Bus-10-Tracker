@@ -1,8 +1,21 @@
 // The live feed: reading a reply, how far it can be trusted, and asking for it at the right times. No page code: the network, the
 // clock and what to do with an answer are all passed in, so the tests can run it with made-up ones.
-import { API, POLL, RETRY, GRACE, STALE } from "./config.js";
+import { API, POLL, RETRY, DUE, GRACE, STALE } from "./config.js";
 
 export const alive = (list, now) => list.filter(b => b.at + GRACE > now);
+// How many buses at the front have gone since the times in `before`: 1 when bus 2 has become bus 1. The best match of old and new times
+// wins, and a bus only counts as gone if it was about due, so an estimate that moves is never taken for a new bus.
+export function departed(before, list, now) {
+  let best = 0, off = Infinity;
+  for (let k = 0; k < before.length && k <= 2; k++) {
+    if (k && before[k - 1] > now + 2 * DUE) break;
+    const pairs = list.slice(0, before.length - k).map((b, i) => Math.abs(b.at - before[i + k]));
+    if (!pairs.length) break;
+    const avg = pairs.reduce((a, b) => a + b, 0) / pairs.length;
+    if (avg < off) { off = avg; best = k; }
+  }
+  return best;
+}
 // How far a set of times can be trusted, the same everywhere: loading (nothing yet), fresh, updating (too old to call live),
 // failed (the last refresh didn't work, so these are the last known times) or unavailable (failed, with nothing to show).
 export function freshness({ at, failed }, now, limit = STALE) {

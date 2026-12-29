@@ -1,16 +1,17 @@
 // One bus's route, stop by stop, with a switch for the other direction.
 import { HOME } from "./config.js";
-import { $, el, setText, CHEV } from "./dom.js";
+import { $, el, setText, slideSwitch, CHEV } from "./dom.js";
 import { km } from "./geo.js";
 import { dist } from "./format.js";
 import { rideLink } from "./routes.js";
+import { play, rise } from "./motion.js";
 
 export function createRouteView({ app, data, routes, scroller: sc }) {
   const { svcKey, placeName, boardable } = routes;
   // A bus's route: its stops in order for one direction, with a switch for the other. The stop closest to you is marked and
   // scrolled into view. Tap a stop for that bus's ring view there.
   const dirOf = {};
-  let routeScroll = false;
+  let routeScroll = false, shown = "", turned = 0;   // shown: the route and direction on screen; turned: which way the switch just went
   function renderRoute() {
     const no = app.route.bus, key = svcKey(no);
     setText($("rPlate"), key || no); $("rPlate").setAttribute("aria-label", "Bus " + (key || no));
@@ -28,6 +29,7 @@ export function createRouteView({ app, data, routes, scroller: sc }) {
     setText($("rSub"), r.length + " stops · from " + name(r[0]));
     $("rDirs").hidden = sv.routes.length < 2;
     [...$("rDirs").children].forEach((b, i) => { const rr = sv.routes[i]; b.hidden = !rr; if (rr) { setText(b, "To " + name(rr[rr.length - 1])); b.setAttribute("aria-pressed", String(i === d)); } });
+    slideSwitch($("rDirs"));
     let near = -1, nd = Infinity;
     if (app.here) r.forEach((c, i) => { const p = data.stops.byCode[c]; if (p) { const m = km(app.here, p) * 1000; if (m < nd) { nd = m; near = i; } } });
     $("rList").replaceChildren(...r.map((c, i) => {
@@ -43,7 +45,15 @@ export function createRouteView({ app, data, routes, scroller: sc }) {
     setText($("rNote"), "");
     if (routeScroll && near > 2) { const row = $("rList").children[near]; sc.scrollTop += row.getBoundingClientRect().top - sc.getBoundingClientRect().top - 180; }
     routeScroll = false;
+    // The line draws itself down the stops. After a switch of direction the new stops come in from that side.
+    if (shown !== key + "/" + d) {
+      play($("rList"), [{ transform: "scaleY(0)" }, {}], { duration: 900, pseudoElement: "::before" });
+      if (turned) play($("rList"), [{ opacity: 0, transform: `translateX(${turned * 28}px)` }, {}], { duration: 380 });
+      else rise([...$("rList").children].slice(Math.max(0, near - 3), Math.max(0, near - 3) + 10));
+      shown = key + "/" + d;
+    }
+    turned = 0;
   }
-  [...$("rDirs").children].forEach((b, i) => b.addEventListener("click", () => { const key = svcKey(app.route.bus); if (key) { dirOf[key] = i; sc.scrollTop = 0; routeScroll = true; renderRoute(); } }));
+  [...$("rDirs").children].forEach((b, i) => b.addEventListener("click", () => { const key = svcKey(app.route.bus); if (key) { turned = Math.sign(i - (dirOf[key] || 0)); dirOf[key] = i; sc.scrollTop = 0; routeScroll = true; renderRoute(); } }));
   return { open(toClosest) { routeScroll = toClosest; renderRoute(); } };
 }

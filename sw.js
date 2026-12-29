@@ -8,7 +8,7 @@
 // Only Bus 10's own saved copies are ever deleted: other apps at the same github.io address keep theirs.
 const CODE = [
   "index.html", "css/app.css",
-  "js/app.js", "js/config.js", "js/data.js", "js/dom.js", "js/feed.js", "js/format.js", "js/geo.js", "js/map.js", "js/navigation.js",
+  "js/app.js", "js/config.js", "js/data.js", "js/dom.js", "js/feed.js", "js/format.js", "js/geo.js", "js/map.js", "js/motion.js", "js/navigation.js",
   "js/near-view.js", "js/ring.js", "js/route-view.js", "js/routes.js", "js/screen.js", "js/status.js", "js/stop-view.js", "js/storage.js", "js/timetable.js",
 ];
 const FILES = ["manifest.webmanifest", "icon-180.png", "icon-512.png", "stops.json", "services.json", "firstlast.json"];

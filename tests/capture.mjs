@@ -54,7 +54,9 @@ function firstlast(hours) {
 const server = await serve();
 const browser = await launch();
 async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait = 1800, width = 390, height = 844, full = true, mobile = true, hash = "", geo, saved, scroll = 0, hours = "open", type = "" } = {}) {
-  const context = await browser.createBrowserContext(), page = await context.newPage();
+  // Chrome now and then refuses a new window while it is closing another: ask again.
+  let context; for (let i = 0; !context; i++) try { context = await browser.createBrowserContext(); } catch (e) { if (i > 4) throw e; await new Promise(r => setTimeout(r, 300)); }
+  const page = await context.newPage();
   await page.setBypassServiceWorker(true);
   await page.evaluateOnNewDocument(list => { try { localStorage.setItem("bus10.saved", JSON.stringify(list || [])); } catch (e) {} }, saved || []);
   if (geo) { await context.overridePermissions("http://127.0.0.1:8765", ["geolocation"]); await page.setGeolocation(geo); }
@@ -84,27 +86,31 @@ async function shot(name, { kind = "normal", status = 200, failAfter = 0, wait =
   if (errors.length) console.log(name, "errors", errors);
   await context.close();
 }
-await shot("mobile", { full: false });
-await shot("mobile-full");
-await shot("mobile-320", { width: 320, height: 640 });
-await shot("arriving-375", { kind: "arriving", width: 375, height: 812, full: false });
-await shot("no-bus-390", { kind: "none", full: false });
-await shot("offline-390", { status: 500, full: false });
-await shot("over-an-hour-375", { kind: "late", width: 375, height: 812, full: false });
-await shot("stale-390", { failAfter: 1, wait: 17500, full: false });
-await shot("desktop", { width: 1440, height: 900, mobile: false, full: false });
 const atHome = { latitude: 1.30745, longitude: 103.8953, accuracy: 25 };
-await shot("nearby-390", { hash: "#near", geo: atHome, full: false });
-await shot("nearby-full", { hash: "#near", geo: atHome });
-await shot("nearby-saved-390", { hash: "#near", geo: atHome, saved: ["82079", "01012"], full: false });
-await shot("stop-390", { hash: "#stop/82079", full: false });
-await shot("stop-320", { hash: "#stop/82079", width: 320, height: 640, full: false });
-await shot("bus-at-stop-390", { hash: "#stop/82079/31", full: false });
-await shot("scrolled-390", { full: false, scroll: 520 });
-await shot("not-running-390", { kind: "none", hours: "closed", full: false });
-await shot("bus-search-390", { hash: "#near", geo: atHome, type: "10", full: false });
-await shot("route-390", { hash: "#bus/10", geo: atHome, wait: 2500, full: false });
-await shot("stop-full", { hash: "#stop/82079" });
+const todo = [
+  ["mobile", { full: false }],
+  ["mobile-full"],
+  ["mobile-320", { width: 320, height: 640 }],
+  ["arriving-375", { kind: "arriving", width: 375, height: 812, full: false }],
+  ["no-bus-390", { kind: "none", full: false }],
+  ["offline-390", { status: 500, full: false }],
+  ["over-an-hour-375", { kind: "late", width: 375, height: 812, full: false }],
+  ["stale-390", { failAfter: 1, wait: 17500, full: false }],
+  ["desktop", { width: 1440, height: 900, mobile: false, full: false }],
+  ["nearby-390", { hash: "#near", geo: atHome, full: false }],
+  ["nearby-full", { hash: "#near", geo: atHome }],
+  ["nearby-saved-390", { hash: "#near", geo: atHome, saved: ["82079", "01012"], full: false }],
+  ["stop-390", { hash: "#stop/82079", full: false }],
+  ["stop-320", { hash: "#stop/82079", width: 320, height: 640, full: false }],
+  ["bus-at-stop-390", { hash: "#stop/82079/31", full: false }],
+  ["scrolled-390", { full: false, scroll: 520 }],
+  ["not-running-390", { kind: "none", hours: "closed", full: false }],
+  ["bus-search-390", { hash: "#near", geo: atHome, type: "10", full: false }],
+  ["route-390", { hash: "#bus/10", geo: atHome, wait: 2500, full: false }],
+  ["stop-full", { hash: "#stop/82079" }],
+];
+// Four at a time, so it takes seconds, not minutes.
+await Promise.all(Array.from({ length: 4 }, async () => { for (let s; (s = todo.shift());) await shot(...s); }));
 await browser.close();
 server.close();
 console.log("saved", fs.readdirSync(OUT).join(" "));
